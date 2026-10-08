@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Check, Clock, LogOut, Phone, X } from "lucide-react";
+import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import {
   fetchAppointments, fetchStaff, fetchTenant, formatBGN, getAdminTenant, setAdminTenant, supabase, todayStr,
@@ -136,54 +137,50 @@ function AdminPage() {
 function HoursSettings({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
-  const [open, setOpen] = useState("09:00");
-  const [close, setClose] = useState("19:00");
-  const [interval, setIntervalMin] = useState(30);
-  const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
+  const [week, setWeek] = useState<WeekSchedule>(DEFAULT_WEEK);
 
   useEffect(() => {
-    const t = tenant.data;
-    if (!t) return;
-    if (t.opening_time) setOpen(t.opening_time.slice(0, 5));
-    if (t.closing_time) setClose(t.closing_time.slice(0, 5));
-    if (t.slot_interval_minutes) setIntervalMin(t.slot_interval_minutes);
-    if (t.working_days) setDays(t.working_days.map((d) => d % 7));
+    if (tenant.data?.daily_schedule) setWeek({ ...DEFAULT_WEEK, ...tenant.data.daily_schedule });
   }, [tenant.data]);
+
+  const setDay = (k: string, patch: Partial<DaySchedule>) =>
+    setWeek((w) => ({ ...w, [k]: { ...w[k]!, ...patch } }));
 
   const save = useMutation({
     mutationFn: async () => {
-      if (open >= close) throw new Error("Краят трябва да е след началото.");
-      const { error } = await supabase
-        .from("tenants")
-        .update({ opening_time: open, closing_time: close, working_days: [...days].sort(), slot_interval_minutes: interval })
-        .eq("id", tenantId);
+      for (const d of DAYS) {
+        const day = week[String(d.v)]!;
+        if (day.active && day.open_time >= day.close_time) throw new Error(`${d.l}: краят трябва да е след началото.`);
+      }
+      const { error } = await supabase.from("tenants").update({ daily_schedule: week }).eq("id", tenantId);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
   });
 
   return (
-    <section className="mt-5 space-y-5 rounded-2xl border border-border bg-card p-5">
+    <section className="mt-5 space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 font-display font-bold"><Clock className="size-4 text-primary" />Работно време</h2>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1"><span className="eyebrow">Отваря</span>
-          <input type="time" className="field" value={open} onChange={(e) => setOpen(e.target.value)} /></label>
-        <label className="space-y-1"><span className="eyebrow">Затваря</span>
-          <input type="time" className="field" value={close} onChange={(e) => setClose(e.target.value)} /></label>
-      </div>
-      <div className="space-y-2">
-        <span className="eyebrow">Работни дни</span>
-        <div className="grid grid-cols-7 gap-1">
-          {DAYS.map((d) => (
-            <button key={d.v} className="slot" data-active={days.includes(d.v)}
-              onClick={() => setDays((p) => (p.includes(d.v) ? p.filter((x) => x !== d.v) : [...p, d.v]))}>{d.l}</button>
-          ))}
-        </div>
-      </div>
-      <label className="block space-y-1"><span className="eyebrow">Интервал между часовете</span>
-        <select className="field" value={interval} onChange={(e) => setIntervalMin(Number(e.target.value))}>
-          {[15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} мин</option>)}
-        </select></label>
+      <ul className="space-y-2">
+        {DAYS.map((d) => {
+          const k = String(d.v);
+          const day = week[k]!;
+          return (
+            <li key={k} className="flex items-center gap-2">
+              <button className="slot w-14 shrink-0" data-active={day.active} onClick={() => setDay(k, { active: !day.active })}>{d.l}</button>
+              {day.active ? (
+                <>
+                  <input type="time" className="field !h-11 !px-2" value={day.open_time} onChange={(e) => setDay(k, { open_time: e.target.value })} />
+                  <span className="text-muted-foreground">–</span>
+                  <input type="time" className="field !h-11 !px-2" value={day.close_time} onChange={(e) => setDay(k, { close_time: e.target.value })} />
+                </>
+              ) : (
+                <span className="flex-1 text-sm text-muted-foreground">Почивен ден</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
       <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>

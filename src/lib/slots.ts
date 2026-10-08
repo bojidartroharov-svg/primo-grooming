@@ -30,3 +30,22 @@ export function buildSlots(opts: {
   }
   return out;
 }
+
+export type DaySchedule = { active: boolean; open_time: string; close_time: string };
+export type WeekSchedule = Record<string, DaySchedule>;
+
+/** Keys "0".."6" match JS getDay(): 0 = Sunday, 1 = Monday … 6 = Saturday. */
+export const DEFAULT_WEEK: WeekSchedule = {
+  "1": { active: true, open_time: "09:00", close_time: "19:00" },
+  "2": { active: true, open_time: "09:00", close_time: "19:00" },
+  "3": { active: true, open_time: "09:00", close_time: "19:00" },
+  "4": { active: true, open_time: "09:00", close_time: "19:00" },
+  "5": { active: true, open_time: "09:00", close_time: "19:00" },
+  "6": { active: true, open_time: "10:00", close_time: "16:00" },
+  "0": { active: false, open_time: "10:00", close_time: "16:00" },
+};
+
+export function dayScheduleFor(date: string, week: WeekSchedule | null | undefined): DaySchedule {
+  const d = String(new Date(`${date}T12:00:00`).getDay());
+  return week?.[d] ?? DEFAULT_WEEK[d]!;
+}

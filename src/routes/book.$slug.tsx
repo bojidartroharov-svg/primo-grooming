@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
-import { buildSlots, isWorkingDay } from "@/lib/slots";
+import { buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
 
@@ -53,8 +53,8 @@ function BookingPage() {
   });
 
   const t = tenant.data;
-  const workingDays = t?.working_days ?? [1, 2, 3, 4, 5, 6];
-  const dayOff = !isWorkingDay(date, workingDays);
+  const day = dayScheduleFor(date, t?.daily_schedule);
+  const dayOff = !day.active;
   const service = services.data?.find((x) => String(x.id) === serviceId);
   const busy = useQuery({
     queryKey: ["busy", tid, staffId, date],
@@ -65,15 +65,15 @@ function BookingPage() {
   const slots = useMemo(
     () =>
       buildSlots({
-        open: t?.opening_time ?? "09:00",
-        close: t?.closing_time ?? "19:00",
-        interval: t?.slot_interval_minutes ?? 30,
+        open: day.open_time,
+        close: day.close_time,
+        interval: 30,
         duration: service?.duration_minutes ?? 30,
         busy: busy.data ?? [],
         minStart: date === todayStr() ? now.getHours() * 60 + now.getMinutes() : -1,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, service, busy.data, date],
+    [day.open_time, day.close_time, service, busy.data, date],
   );
   useEffect(() => {
     if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
