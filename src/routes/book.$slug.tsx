@@ -3,9 +3,9 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
-import { fetchServices, fetchStaff, formatBGN, supabase, TENANT_ID, todayStr } from "@/lib/supabase";
+import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, todayStr } from "@/lib/supabase";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/book/$slug")({
   head: () => ({
     meta: [
       { title: "Запази час — Gentlemen's Barber Sofia" },
@@ -28,8 +28,11 @@ const SLOTS = Array.from({ length: 21 }, (_, i) => {
 });
 
 function BookingPage() {
-  const services = useQuery({ queryKey: ["services"], queryFn: fetchServices });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: fetchStaff });
+  const { slug } = Route.useParams();
+  const tenant = useQuery({ queryKey: ["tenantSlug", slug], queryFn: () => fetchTenantBySlug(slug) });
+  const tid = tenant.data?.id;
+  const services = useQuery({ queryKey: ["services", tid], queryFn: () => fetchServices(tid), enabled: !!tid });
+  const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => fetchStaff(tid), enabled: !!tid });
   const [serviceId, setServiceId] = useState<string>("");
   const [staffId, setStaffId] = useState<string>("");
   const [date, setDate] = useState(todayStr());
@@ -41,7 +44,7 @@ function BookingPage() {
     mutationFn: async () => {
       if (!PHONE_RE.test(phone.replace(/\s+/g, ""))) throw new Error(PHONE_ERR);
       const { error } = await supabase.from("appointments").insert({
-        tenant_id: TENANT_ID,
+        tenant_id: tid,
         service_id: serviceId,
         staff_id: staffId,
         client_name: name.trim(),
@@ -61,7 +64,7 @@ function BookingPage() {
   if (book.isSuccess)
     return (
       <div className="min-h-screen">
-        <AppHeader mode="client" />
+        <AppHeader mode="client" tenantId={tid} />
         <main className="mx-auto max-w-xl px-4 py-16 text-center">
           <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check className="size-8" />
@@ -75,11 +78,12 @@ function BookingPage() {
 
   return (
     <div className="min-h-screen pb-32">
-      <AppHeader mode="client" />
+      <AppHeader mode="client" tenantId={tid} />
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
         <section>
           <h2 className="section-title">1. Услуга</h2>
-          {services.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
+          {tenant.error && <p className="text-destructive">Бръснарницата не е намерена.</p>}
+          {(tenant.isLoading || services.isLoading) && <p className="text-muted-foreground">Зареждане…</p>}
           {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
           <div className="space-y-2">
             {services.data?.map((s) => (

@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Scissors, CalendarCheck, LayoutDashboard } from "lucide-react";
 import { fetchTenant } from "@/lib/supabase";
 
-export function AppHeader({ mode }: { mode: "client" | "admin" }) {
-  const { data } = useQuery({ queryKey: ["tenant"], queryFn: fetchTenant });
+export function AppHeader({ mode, tenantId }: { mode: "client" | "admin"; tenantId?: string }) {
+  const { data } = useQuery({ queryKey: ["tenant", tenantId ?? "default"], queryFn: () => fetchTenant(tenantId) });
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
