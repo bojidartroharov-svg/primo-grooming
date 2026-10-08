@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutDashboard, MapPin, Navigation, Scissors, Search } from "lucide-react";
+import { LayoutDashboard, MapPin, Navigation, Scissors, Search, Store } from "lucide-react";
 import { distanceMeters, fetchTenants, formatDistance } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
 
@@ -72,6 +72,8 @@ function Home() {
               {geo === "ok" ? "Около теб" : current?.city ?? "София"}
             </p>
           </div>
+          <Link to="/register-shop" className="hidden rounded-full border border-border px-3 py-2 text-xs font-semibold hover:border-primary sm:inline-flex">Регистрирай салон</Link>
+          <Link to="/register-shop" className="grid size-11 place-items-center rounded-full border border-border sm:hidden" aria-label="Регистрирай салон"><Store className="size-5" /></Link>
           <Link to="/admin" className="fab" aria-label="Админ табло"><LayoutDashboard className="size-5" /></Link>
         </div>
       </header>
@@ -125,6 +127,10 @@ function Home() {
           </div>
         ))}
       </div>
+      <footer className="mx-auto mt-10 max-w-xl border-t border-border px-4 pt-6 text-center">
+        <p className="text-sm text-muted-foreground">Имаш бръснарница?</p>
+        <Link to="/register-shop" className="mt-2 inline-flex font-display text-sm font-bold text-primary">Регистрирай салон →</Link>
+      </footer>
     </div>
   );
 }

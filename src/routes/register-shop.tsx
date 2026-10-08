@@ -1,0 +1,141 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { ArrowLeft, Check, Store } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { REGISTER_SCHEDULE, slugify, validateRegister, type RegisterInput } from "@/lib/register";
+
+const PickMap = lazy(() => import("@/components/PickMap"));
+
+export const Route = createFileRoute("/register-shop")({
+  head: () => ({
+    meta: [
+      { title: "Регистрирай салон — онлайн резервации за бръснарници" },
+      { name: "description", content: "Регистрирай своята бръснарница, появи се на картата и приемай резервации онлайн." },
+      { property: "og:title", content: "Регистрирай салон" },
+      { property: "og:description", content: "Появи се на картата и приемай резервации онлайн." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: RegisterPage,
+});
+
+const EMPTY: RegisterInput = { name: "", city: "", address: "", lat: "", lng: "", image: "", reviews: "", rating: "", pin: "" };
+const OPT = <span className="normal-case tracking-normal text-muted-foreground/70"> (по избор / незадължително)</span>;
+
+function RegisterPage() {
+  const qc = useQueryClient();
+  const [f, setF] = useState<RegisterInput>(EMPTY);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const set = (k: keyof RegisterInput) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const reg = useMutation({
+    mutationFn: async () => {
+      const blank = (v: string) => (v.trim() === "" ? null : v.trim());
+      const { data, error } = await supabase.rpc("register_shop", {
+        p_name: f.name.trim(),
+        p_slug: slugify(f.name),
+        p_city: f.city.trim(),
+        p_address: f.address.trim(),
+        p_latitude: Number(f.lat),
+        p_longitude: Number(f.lng),
+        p_image_url: blank(f.image),
+        p_google_reviews_url: blank(f.reviews),
+        p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
+        p_pin: f.pin.trim(),
+        p_daily_schedule: REGISTER_SCHEDULE,
+      });
+      if (error) throw new Error(error.message.includes("function") ? "Регистрацията още не е настроена в базата данни." : error.message);
+      return data as string;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenants"] }),
+  });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs = validateRegister(f);
+    setErrors(errs);
+    if (Object.keys(errs).length === 0) reg.mutate();
+  };
+
+  const coords: [number, number] | null = f.lat !== "" && f.lng !== "" && !isNaN(+f.lat) && !isNaN(+f.lng) ? [+f.lat, +f.lng] : null;
+  const Err = ({ k }: { k: string }) => (errors[k] ? <p className="text-sm text-destructive">{errors[k]}</p> : null);
+
+  if (reg.isSuccess)
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6">
+        <div className="rounded-3xl border-2 border-primary/60 bg-card p-6 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-8" /></div>
+          <h1 className="mt-5 font-display text-xl font-bold">Салонът е регистриран успешно!</h1>
+          <p className="mt-3 text-lg font-semibold">{f.name}</p>
+          <p className="mt-3 eyebrow">Tenant ID</p>
+          <code className="mt-1 block break-all rounded-xl bg-muted p-3 text-sm">{reg.data}</code>
+          <p className="mt-3 text-sm text-muted-foreground">Влез с ПИН кода, който избра.</p>
+          <Link to="/admin/login" className="btn-primary mt-6 w-full">Към Администраторския панел</Link>
+        </div>
+      </main>
+    );
+
+  return (
+    <div className="min-h-dvh pb-10">
+      <header className="border-b border-border bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+          <Link to="/" className="grid size-10 place-items-center rounded-xl bg-card" aria-label="Назад"><ArrowLeft className="size-5" /></Link>
+          <h1 className="font-display text-lg font-bold">Регистрирай салон</h1>
+        </div>
+      </header>
+      <form onSubmit={submit} noValidate className="mx-auto max-w-xl space-y-6 px-4 py-6">
+        <section className="space-y-3">
+          <h2 className="section-title flex items-center gap-2"><Store className="size-4" />Салон</h2>
+          <label className="block space-y-1"><span className="eyebrow">Име на салона *</span>
+            <input className="field" value={f.name} maxLength={100} onChange={set("name")} /><Err k="name" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Град *</span>
+            <input className="field" value={f.city} maxLength={60} placeholder="София" onChange={set("city")} /><Err k="city" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
+            <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} /><Err k="address" /></label>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="section-title">Местоположение *</h2>
+          <p className="text-sm text-muted-foreground">Докосни картата, за да поставиш точката на салона.</p>
+          <div className="relative z-0 h-72 w-full overflow-hidden rounded-xl border border-border bg-card">
+            {mounted && (
+              <Suspense fallback={null}>
+                <PickMap value={coords} onPick={([la, ln]) => setF((p) => ({ ...p, lat: la.toFixed(6), lng: ln.toFixed(6) }))} />
+              </Suspense>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <input className="field" inputMode="decimal" placeholder="Latitude" value={f.lat} onChange={set("lat")} />
+            <input className="field" inputMode="decimal" placeholder="Longitude" value={f.lng} onChange={set("lng")} />
+          </div>
+          <Err k="coords" />
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="section-title">Google профил</h2>
+          <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business{OPT}</span>
+            <input className="field" type="url" placeholder="https://…" value={f.image} maxLength={1000} onChange={set("image")} /><Err k="image" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Линк към Google Отзиви{OPT}</span>
+            <input className="field" type="url" placeholder="https://g.page/r/…/review" value={f.reviews} maxLength={1000} onChange={set("reviews")} /><Err k="reviews" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Рейтинг 0–5{OPT}</span>
+            <input className="field" inputMode="decimal" placeholder="4.9" value={f.rating} maxLength={4} onChange={set("rating")} /><Err k="rating" /></label>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="section-title">Достъп</h2>
+          <label className="block space-y-1"><span className="eyebrow">ПИН код за админ достъп *</span>
+            <input className="field tracking-[0.4em]" type="password" inputMode="numeric" autoComplete="new-password" placeholder="4–8 цифри"
+              value={f.pin} maxLength={8} onChange={set("pin")} /><Err k="pin" /></label>
+        </section>
+
+        <p className="text-xs text-muted-foreground">Работно време по подразбиране: Пн–Сб 09:00–19:00, Нд почивен. Може да го промениш в панела.</p>
+        {reg.error && <p className="text-sm text-destructive">{(reg.error as Error).message}</p>}
+        <button className="btn-primary w-full" disabled={reg.isPending}>{reg.isPending ? "Регистриране…" : "Регистрирай салон"}</button>
+      </form>
+    </div>
+  );
+}
