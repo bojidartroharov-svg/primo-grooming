@@ -5,8 +5,8 @@ import type { Tenant } from "@/lib/supabase";
 
 type Props = {
   shops: Tenant[];
-  selectedId?: string;
-  user?: [number, number] | null;
+  selectedId?: string | undefined;
+  user?: [number, number] | null | undefined;
   onSelect: (id: string) => void;
 };
 
