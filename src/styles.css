@@ -143,3 +143,15 @@
   .map-popup-rating { @apply font-bold text-primary; }
   .map-popup a { @apply font-semibold text-primary; }
 }
+
+@layer components {
+  .leaflet-tooltip.map-tip-wrap { @apply w-56 rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-2xl; }
+  .leaflet-tooltip.map-tip-wrap::before { @apply hidden; }
+  .map-tip { @apply overflow-hidden rounded-2xl font-sans; }
+  .map-tip img { @apply h-28 w-full object-cover; }
+  .map-tip-ph { @apply grid h-28 w-full place-items-center bg-secondary text-4xl text-primary; }
+  .map-tip-body { @apply flex flex-col gap-1 whitespace-normal p-3; }
+  .map-tip-body strong { @apply font-display text-sm; }
+  .map-tip-rating { @apply w-fit rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary; }
+  .map-tip-addr { @apply text-xs text-muted-foreground; }
+}

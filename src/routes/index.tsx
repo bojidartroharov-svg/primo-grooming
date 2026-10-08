@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { LayoutDashboard, MapPin, Navigation, Scissors, Search } from "lucide-react";
@@ -57,7 +57,8 @@ function Home() {
   const nearestId = user ? all[0]?.id : undefined;
   const current = shops.find((s) => s.id === selected) ?? shops[0];
   const others = shops.filter((s) => s.id !== current?.id);
-  const onSelect = useCallback((id: string) => setSelected(id), []);
+  const navigate = useNavigate();
+  const onOpen = useCallback((slug: string) => navigate({ to: "/book/$slug", params: { slug } }), [navigate]);
 
   return (
     <div className="min-h-dvh pb-8">
@@ -82,10 +83,10 @@ function Home() {
             value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
         </label>
 
-        <div className="relative z-0 h-[450px] w-full overflow-hidden rounded-xl border border-border bg-card">
+        <div className="relative z-0 h-[480px] w-full overflow-hidden rounded-xl border border-border bg-card">
           {mounted && (
             <Suspense fallback={null}>
-              <ShopMap shops={shops} selectedId={current?.id} user={user} onSelect={onSelect} />
+              <ShopMap shops={shops} selectedId={current?.id} user={user} onOpen={onOpen} />
             </Suspense>
           )}
         </div>
