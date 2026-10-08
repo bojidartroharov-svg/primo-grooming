@@ -13,9 +13,9 @@ type Props = {
 const pin = (active: boolean) =>
   L.divIcon({
     className: "",
-    html: `<div class="map-pin" data-active="${active}"><span>✂</span></div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 40],
+    html: `<div class="map-pin" data-active="${active}"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></span></div>`,
+    iconSize: [44, 44],
+    iconAnchor: [22, 44],
   });
 
 const esc = (v: unknown) =>
@@ -60,7 +60,7 @@ export default function ShopMap({ shops, selectedId, user, onOpen }: Props) {
         .on("click", () => onOpen(s.slug))
         .addTo(g);
     });
-    if (user) L.circleMarker(user, { radius: 8, color: "#fff", weight: 3, fillColor: "#3b82f6", fillOpacity: 1 }).addTo(g);
+    if (user) L.circleMarker(user, { radius: 8, color: "#fff", weight: 3, fillColor: "#38bdf8", fillOpacity: 1 }).addTo(g);
     const sel = shops.find((s) => s.id === selectedId);
     if (sel && user) m.fitBounds(L.latLngBounds([user, [sel.latitude!, sel.longitude!]]), { padding: [60, 60], maxZoom: 16 });
     else if (sel) m.setView([sel.latitude!, sel.longitude!], 15);
