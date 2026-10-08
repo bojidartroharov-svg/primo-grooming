@@ -85,7 +85,7 @@ function RegisterPage() {
     e.preventDefault();
     const errs = validateRegister(f);
     setErrors(errs);
-    if (Object.keys(errs).length === 0) reg.mutate();
+    if (Object.keys(errs).length === 0 && !reg.isPending) reg.mutate();
   };
 
   const coords: [number, number] | null = f.lat !== "" && f.lng !== "" && !isNaN(+f.lat) && !isNaN(+f.lng) ? [+f.lat, +f.lng] : null;
