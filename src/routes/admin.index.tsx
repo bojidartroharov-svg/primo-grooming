@@ -1,3 +1,4 @@
+import { canAddStaff, formatEUR, planOf, yearlyPrice } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -119,6 +120,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
             <ShieldCheck className="size-4" />Одобрение на салони
           </Link>
         )}
+        <SubscriptionBanner tenantId={tenantId} />
         <div className="flex gap-2">
           <div className="grid flex-1 grid-cols-5 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
@@ -467,9 +469,25 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
 type StaffForm = { id: string | number | null; name: string; bio: string; avatar: string };
 const EMPTY_STAFF: StaffForm = { id: null, name: "", bio: "", avatar: "" };
 
+function SubscriptionBanner({ tenantId }: { tenantId: string }) {
+  const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
+  if (!tenant.data || tenant.data.subscription_status === "active") return null;
+  const plan = planOf(tenant.data.plan_type);
+  return (
+    <div className="mb-4 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
+      <p className="text-sm font-semibold text-destructive">Вашият абонамент не е активен. Платете, за да се показва салонът ви на картата.</p>
+      <p className="mt-1 text-xs text-muted-foreground">План: {plan.name} · {formatEUR(tenant.data.billing_period === "yearly" ? yearlyPrice(plan.monthly) : plan.monthly)} / {tenant.data.billing_period === "yearly" ? "година" : "месец"}</p>
+      <Link to="/pricing" className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</Link>
+    </div>
+  );
+}
+
 function StaffManager({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
+  const tenantQ = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
+  const planType = tenantQ.data?.plan_type ?? "starter";
+  const canAdd = canAddStaff(planType, staff.data?.length ?? 0);
   const [form, setForm] = useState<StaffForm | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -477,6 +495,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
     mutationFn: async (f: StaffForm) => {
       const name = f.name.trim();
       if (!name) throw new Error("Въведете име на бръснаря.");
+      if (f.id == null && !canAddStaff(planType, staff.data?.length ?? 0)) throw new Error("Достигнахте лимита на вашия план.");
       const avatar = f.avatar.trim();
       if (avatar && !/^https:\/\/\S+$/.test(avatar)) throw new Error("Линкът към снимката трябва да започва с https://");
       const row = { name, bio: f.bio.trim() || null, avatar_url: avatar || null };
@@ -501,12 +520,17 @@ function StaffManager({ tenantId }: { tenantId: string }) {
     <section className="mt-5 space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-display font-bold">Бръснари / Екип</h2>
-        {!form && (
+        {!form && canAdd && (
           <button className="btn-primary !h-10 !px-4 text-sm" onClick={() => { save.reset(); setForm(EMPTY_STAFF); }}>
             <Plus className="size-4" />Добави бръснар
           </button>
         )}
       </div>
+      {!canAdd && !form && (
+        <Link to="/pricing" className="block rounded-2xl border border-primary/40 bg-primary/10 p-4 text-sm font-semibold text-primary">
+          {planType === "starter" ? "Преминете към Про план (€20/месец) за до 5 бръснаря" : "Преминете към Премиум план (€35/месец) за неограничен брой бръснари"}
+        </Link>
+      )}
 
       {form && (
         <div className="space-y-3 rounded-2xl border-2 border-primary/50 bg-card p-5">
