@@ -230,13 +230,13 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <div className="grid aspect-video place-items-center overflow-hidden rounded-xl bg-muted text-4xl text-muted-foreground">
         {image && imgOk ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setImgOk(false)} /> : "✂"}
       </div>
-      <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business (URL)</span>
+      <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business (по избор)</span>
         <input className="field" type="url" placeholder="https://…" value={image} maxLength={1000}
           onChange={(e) => { setImage(e.target.value); setImgOk(true); }} /></label>
-      <label className="block space-y-1"><span className="eyebrow">Линк към Google отзиви</span>
+      <label className="block space-y-1"><span className="eyebrow">Линк към Google отзиви (по избор / незадължително)</span>
         <input className="field" type="url" placeholder="https://g.page/r/…/review" value={reviews} maxLength={1000}
           onChange={(e) => setReviews(e.target.value)} /></label>
-      <label className="block space-y-1"><span className="eyebrow">Оценка (0–5)</span>
+      <label className="block space-y-1"><span className="eyebrow">Оценка 0–5 (по избор / незадължително)</span>
         <input className="field" inputMode="decimal" placeholder="4.9" value={rating} maxLength={4}
           onChange={(e) => setRating(e.target.value)} /></label>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}

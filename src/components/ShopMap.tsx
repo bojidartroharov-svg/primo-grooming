@@ -22,13 +22,14 @@ const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function tooltipHtml(s: Tenant) {
-  const r = s.rating != null ? Number(s.rating).toFixed(1) : null;
-  const img = s.image_url && /^https:\/\//.test(s.image_url) ? s.image_url : null;
+  const n = Number(s.rating ?? 0);
+  const r = Number.isFinite(n) && n > 0 ? n.toFixed(1) : null;
+  const img = s.image_url?.trim() && /^https:\/\//.test(s.image_url) ? s.image_url : null;
   const ph = `<div class="map-tip-ph"${img ? ' style="display:none"' : ""}>✂</div>`;
   return `<div class="map-tip">${
     img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">` : ""
   }${ph}<div class="map-tip-body"><strong>${esc(s.name)}</strong>${
-    r ? `<span class="map-tip-rating">⭐ ${r}</span>` : ""
+    r ? `<span class="map-tip-rating">⭐ ${r}</span>` : `<span class="map-tip-new">Нов салон</span>`
   }${s.address ? `<span class="map-tip-addr">${esc(s.address)}</span>` : ""}</div></div>`;
 }
 
