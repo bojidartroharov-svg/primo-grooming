@@ -186,19 +186,31 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const [week, setWeek] = useState<WeekSchedule>(DEFAULT_WEEK);
+  const [sel, setSel] = useState("1");
+  const [custom, setCustom] = useState("");
 
   useEffect(() => {
     if (tenant.data?.daily_schedule) setWeek({ ...DEFAULT_WEEK, ...tenant.data.daily_schedule });
   }, [tenant.data]);
 
+  const day = week[sel]!;
+  const times = day.slots?.length
+    ? [...day.slots].sort()
+    : HALF_HOURS.filter((t) => t >= day.open_time && t < day.close_time);
   const setDay = (k: string, patch: Partial<DaySchedule>) =>
     setWeek((w) => ({ ...w, [k]: { ...w[k]!, ...patch } }));
+  const setTimes = (list: string[]) => {
+    const s = [...new Set(list)].sort();
+    setDay(sel, { slots: s, open_time: s[0] ?? day.open_time, close_time: s.at(-1) ?? day.close_time });
+  };
+  const toggle = (t: string) => setTimes(times.includes(t) ? times.filter((x) => x !== t) : [...times, t]);
+  const grid = [...new Set([...HALF_HOURS, ...times])].sort();
 
   const save = useMutation({
     mutationFn: async () => {
       for (const d of DAYS) {
-        const day = week[String(d.v)]!;
-        if (day.active && day.open_time >= day.close_time) throw new Error(`${d.l}: краят трябва да е след началото.`);
+        const w = week[String(d.v)]!;
+        if (w.active && w.slots && w.slots.length === 0) throw new Error(`${d.l}: изберете поне един час или го направете почивен.`);
       }
       const { error } = await supabase.from("tenants").update({ daily_schedule: week }).eq("id", tenantId);
       if (error) throw new Error(error.message);
@@ -208,32 +220,136 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
 
   return (
     <section className="mt-5 space-y-4 rounded-2xl border border-border bg-card p-5">
-      <h2 className="flex items-center gap-2 font-display font-bold"><Clock className="size-4 text-primary" />Работно време</h2>
-      <ul className="space-y-2">
+      <h2 className="flex items-center gap-2 font-display font-bold"><Clock className="size-4 text-primary" />Часове за записване</h2>
+      <p className="text-sm text-muted-foreground">Изберете ден и маркирайте точните часове, в които клиентите могат да се запишат.</p>
+      <div className="grid grid-cols-7 gap-1">
         {DAYS.map((d) => {
           const k = String(d.v);
-          const day = week[k]!;
           return (
-            <li key={k} className="flex items-center gap-2">
-              <button className="slot w-14 shrink-0" data-active={day.active} onClick={() => setDay(k, { active: !day.active })}>{d.l}</button>
-              {day.active ? (
-                <>
-                  <input type="time" className="field !h-11 !px-2" value={day.open_time} onChange={(e) => setDay(k, { open_time: e.target.value })} />
-                  <span className="text-muted-foreground">–</span>
-                  <input type="time" className="field !h-11 !px-2" value={day.close_time} onChange={(e) => setDay(k, { close_time: e.target.value })} />
-                </>
-              ) : (
-                <span className="flex-1 text-sm text-muted-foreground">Почивен ден</span>
-              )}
-            </li>
+            <button key={k} className="slot !px-0" data-active={sel === k} onClick={() => setSel(k)}>
+              <span className={week[k]!.active ? "" : "line-through opacity-50"}>{d.l}</span>
+            </button>
           );
         })}
-      </ul>
+      </div>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" className="size-4 accent-primary" checked={day.active} onChange={(e) => setDay(sel, { active: e.target.checked })} />
+        Работен ден
+      </label>
+      {day.active ? (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {grid.map((t) => (
+              <button key={t} className="slot" data-active={times.includes(t)} onClick={() => toggle(t)}>{t}</button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input type="time" className="field !h-11" value={custom} onChange={(e) => setCustom(e.target.value)} />
+            <button className="slot shrink-0 gap-1" disabled={!custom} onClick={() => { setTimes([...times, custom]); setCustom(""); }}>
+              <Plus className="size-4" />Друг час
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <button className="slot" onClick={() => setTimes([])}>Изчисти</button>
+            <button className="slot" onClick={() => setWeek((w) => Object.fromEntries(Object.entries(w).map(([k, v]) =>
+              [k, v.active ? { ...v, slots: times, open_time: day.open_time, close_time: day.close_time } : v])))}>
+              Копирай към всички дни
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">Избрани: {times.length} часа</p>
+        </>
+      ) : (
+        <p className="rounded-xl bg-muted p-4 text-center text-sm text-muted-foreground">Почивен ден</p>
+      )}
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
       <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>
         {save.isPending ? "Запазване…" : "Запази"}
       </button>
+    </section>
+  );
+}
+
+type ServiceForm = { id: string | number | null; name: string; duration: string; price: string };
+
+function ServicesManager({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const services = useQuery({ queryKey: ["services", tenantId], queryFn: () => fetchServices(tenantId) });
+  const [form, setForm] = useState<ServiceForm | null>(null);
+
+  const save = useMutation({
+    mutationFn: async (f: ServiceForm) => {
+      const name = f.name.trim();
+      const duration = Number(f.duration);
+      const price = Number(f.price.replace(",", "."));
+      if (!name) throw new Error("Въведете име на услугата.");
+      if (!Number.isInteger(duration) || duration < 5 || duration > 480) throw new Error("Продължителността трябва да е между 5 и 480 минути.");
+      if (Number.isNaN(price) || price < 0) throw new Error("Въведете валидна цена.");
+      const row = { name, duration_minutes: duration, price_bgn: price };
+      const { error } = f.id == null
+        ? await supabase.from("services").insert({ ...row, tenant_id: tenantId })
+        : await supabase.from("services").update(row).eq("id", f.id).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { setForm(null); qc.invalidateQueries({ queryKey: ["services"] }); },
+  });
+
+  const remove = useMutation({
+    mutationFn: async (s: Service) => {
+      if (!confirm(`Изтриване на „${s.name}“?`)) return;
+      const { error } = await supabase.from("services").delete().eq("id", s.id).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message.includes("foreign key") ? "Услугата има записани часове и не може да бъде изтрита." : error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["services"] }),
+  });
+
+  return (
+    <section className="mt-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display font-bold">Услуги и цени</h2>
+        {!form && (
+          <button className="btn-primary !h-10 !px-4 text-sm" onClick={() => { save.reset(); setForm({ id: null, name: "", duration: "30", price: "" }); }}>
+            <Plus className="size-4" />Добави услуга
+          </button>
+        )}
+      </div>
+      {form && (
+        <div className="space-y-3 rounded-2xl border-2 border-primary/50 bg-card p-5">
+          <label className="block space-y-1"><span className="eyebrow">Име на услугата *</span>
+            <input className="field" value={form.name} maxLength={80} placeholder="Подстригване" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block space-y-1"><span className="eyebrow">Минути *</span>
+              <input className="field" inputMode="numeric" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} /></label>
+            <label className="block space-y-1"><span className="eyebrow">Цена (лв.) *</span>
+              <input className="field" inputMode="decimal" placeholder="25" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+          </div>
+          {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <button className="slot" onClick={() => setForm(null)}>Отказ</button>
+            <button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate(form)}>{save.isPending ? "Запазване…" : "Запази"}</button>
+          </div>
+        </div>
+      )}
+      {services.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
+      {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
+      {remove.error && <p className="text-sm text-destructive">{(remove.error as Error).message}</p>}
+      {services.data?.length === 0 && <p className="py-6 text-center text-muted-foreground">Все още няма добавени услуги.</p>}
+      <ul className="space-y-3">
+        {services.data?.map((s) => (
+          <li key={s.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{s.name}</p>
+              <p className="text-sm text-muted-foreground">{s.duration_minutes} мин</p>
+            </div>
+            <span className="font-display font-bold text-primary">{formatBGN(s.price_bgn)}</span>
+            <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
+              onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, duration: String(s.duration_minutes), price: String(s.price_bgn) }); }}>
+              <Pencil className="size-4" /></button>
+            <button className="grid size-9 place-items-center rounded-lg bg-muted text-destructive" aria-label="Изтрий"
+              disabled={remove.isPending} onClick={() => remove.mutate(s)}><Trash2 className="size-4" /></button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
