@@ -28,7 +28,8 @@ export const REGISTER_SCHEDULE: WeekSchedule = Object.fromEntries(
 
 export type RegisterInput = {
   name: string; city: string; address: string; lat: string; lng: string;
-  image: string; reviews: string; rating: string; pin: string; phone: string;
+  image: string; reviews: string; rating: string; phone: string;
+  email: string; password: string;
 };
 
 export function validateRegister(f: RegisterInput): Record<string, string> {
@@ -47,8 +48,10 @@ export function validateRegister(f: RegisterInput): Record<string, string> {
     const r = Number(f.rating.replace(",", "."));
     if (Number.isNaN(r) || r < 0 || r > 5) e["rating"] = "Оценката трябва да е между 0 и 5.";
   }
-  if (!/^\d{4,8}$/.test(f.pin.trim())) e["pin"] = "ПИН кодът трябва да е от 4 до 8 цифри.";
+  if (!EMAIL_RE.test(f.email.trim())) e["email"] = "Въведете валиден имейл.";
+  if (f.password.length < 8) e["password"] = "Паролата трябва да е поне 8 символа.";
   return e;
 }
 
 export const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
