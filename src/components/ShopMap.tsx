@@ -30,7 +30,8 @@ function tooltipHtml(s: Tenant) {
     img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">` : ""
   }${ph}<div class="map-tip-body"><strong>${esc(s.name)}</strong>${
     r ? `<span class="map-tip-rating">⭐ ${r}</span>` : `<span class="map-tip-new">Нов салон</span>`
-  }${s.address ? `<span class="map-tip-addr">${esc(s.address)}</span>` : ""}</div></div>`;
+  }${s.address ? `<span class="map-tip-addr">${esc(s.address)}</span>` : ""}${
+    s.phone ? `<a class="map-tip-phone" href="tel:${esc(s.phone)}">📞 ${esc(s.phone)}</a>` : ""}</div></div>`;
 }
 
 export default function ShopMap({ shops, selectedId, user, onOpen }: Props) {

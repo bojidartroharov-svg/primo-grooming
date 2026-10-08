@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutDashboard, MapPin, Navigation, Scissors, Search, Store } from "lucide-react";
+import { LayoutDashboard, MapPin, Navigation, Scissors, Search, Store, Phone } from "lucide-react";
 import { distanceMeters, fetchTenants, formatDistance } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
 
@@ -107,6 +107,11 @@ function Home() {
             <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
               <MapPin className="mt-0.5 size-4 shrink-0" />{current.address ?? current.city}
             </p>
+            {current.phone && (
+              <a href={`tel:${current.phone}`} className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-primary">
+                <Phone className="size-4" />{current.phone}
+              </a>
+            )}
             {current.distance != null && <p className="mt-2 font-semibold text-primary">{formatDistance(current.distance)}</p>}
             <Rating rating={current.rating} url={current.google_reviews_url} />
             {geo === "denied" && <p className="mt-2 text-xs text-muted-foreground">Разреши достъп до местоположението, за да видиш разстоянието.</p>}
@@ -122,6 +127,7 @@ function Home() {
                 {s.address ?? s.city}{s.distance != null && ` · ${formatDistance(s.distance)}`}
               </p>
             </button>
+            {s.phone && <a href={`tel:${s.phone}`} className="mt-1 inline-flex items-center gap-1 text-sm text-primary"><Phone className="size-3.5" />{s.phone}</a>}
             <Rating rating={s.rating} url={s.google_reviews_url} />
             <Link to="/book/$slug" params={{ slug: s.slug }} className="mt-3 inline-flex text-sm font-semibold text-primary">Запиши час →</Link>
           </div>
