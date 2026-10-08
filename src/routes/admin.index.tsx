@@ -2,15 +2,26 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
-import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
+import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
-import type { Staff } from "@/lib/supabase";
+import type { Appointment, Service, Staff } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
-  fetchAppointments, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
+  fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
 } from "@/lib/supabase";
+
+/** Hour rows 08–20 (extended to cover any booking), each with its appointments. */
+function hourRows(list: Appointment[]) {
+  const hourOf = (a: Appointment) => new Date(a.start_time).getHours();
+  const hs = list.map(hourOf);
+  const from = Math.min(8, ...hs), to = Math.max(20, ...hs);
+  return Array.from({ length: to - from + 1 }, (_, i) => {
+    const h = from + i;
+    return { hour: `${String(h).padStart(2, "0")}:00`, items: list.filter((a) => hourOf(a) === h) };
+  });
+}
 
 export const Route = createFileRoute("/admin/")({
   ssr: false,
@@ -82,7 +93,7 @@ function StatusScreen({ owner }: { owner: Owner }) {
 function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boolean }) {
   const qc = useQueryClient();
   const logout = useLogout();
-  const [tab, setTab] = useState<"schedule" | "staff" | "hours" | "profile">("schedule");
+  const [tab, setTab] = useState<"schedule" | "services" | "staff" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
@@ -109,8 +120,9 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
           </Link>
         )}
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
+          <div className="grid flex-1 grid-cols-5 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "services"} onClick={() => setTab("services")}>Услуги</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
@@ -122,6 +134,8 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
 
         {tab === "staff" ? (
           <StaffManager tenantId={tenantId} />
+        ) : tab === "services" ? (
+          <ServicesManager tenantId={tenantId} />
         ) : tab === "profile" ? (
           <ProfileSettings tenantId={tenantId} />
         ) : tab === "hours" ? (
@@ -142,8 +156,13 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
             {appts.data?.length === 0 && <p className="mt-10 text-center text-muted-foreground">Няма часове за този ден.</p>}
             {update.error && <p className="mt-2 text-sm text-destructive">{(update.error as Error).message}</p>}
 
-            <ul className="mt-3 space-y-3">
-              {appts.data?.map((a) => (
+            <div className="mt-3 space-y-1">
+              {hourRows(appts.data ?? []).map(({ hour, items }) => (
+                <div key={hour} className="flex gap-3 border-t border-border pt-2">
+                  <p className={`w-12 shrink-0 pt-1 font-display text-sm font-bold tabular-nums ${items.length ? "text-primary" : "text-muted-foreground"}`}>{hour}</p>
+                  <ul className="min-w-0 flex-1 space-y-2 pb-2">
+                    {items.length === 0 && <li className="py-1 text-xs text-muted-foreground">свободно</li>}
+                    {items.map((a) => (
                 <li key={a.id} className="card-appt" data-status={a.status}>
                   <div className="flex items-start gap-4">
                     <p className="font-display text-2xl font-bold tabular-nums">
@@ -173,8 +192,11 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                     </div>
                   )}
                 </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </>
         )}
       </main>
