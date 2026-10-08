@@ -35,3 +35,16 @@ describe("per-day schedule", () => {
   });
   it("sunday closed by default", () => expect(dayScheduleFor("2026-10-11", week).active).toBe(false));
 });
+
+import { buildFixedSlots } from "@/lib/slots";
+describe("exact shop-defined slots", () => {
+  it("offers only the chosen times, sorted", () => {
+    const s = buildFixedSlots({ times: ["14:00", "09:00", "11:30"], duration: 30, busy: [] });
+    expect(s.map((x) => x.time)).toEqual(["09:00", "11:30", "14:00"]);
+  });
+  it("blocks a chosen time that clashes with a booking", () => {
+    const s = buildFixedSlots({ times: ["09:00", "10:00"], duration: 45, busy: [{ start: 600, end: 630 }] });
+    expect(s.find((x) => x.time === "10:00")?.available).toBe(false);
+    expect(s.find((x) => x.time === "09:00")?.available).toBe(true);
+  });
+});

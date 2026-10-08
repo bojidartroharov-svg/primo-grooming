@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
-import { buildSlots, dayScheduleFor } from "@/lib/slots";
+import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
 import { StaffAvatar } from "@/components/StaffAvatar";
@@ -63,19 +63,17 @@ function BookingPage() {
     enabled: !!tid && !!staffId && !dayOff,
   });
   const now = new Date();
-  const slots = useMemo(
-    () =>
-      buildSlots({
-        open: day.open_time,
-        close: day.close_time,
-        interval: 30,
-        duration: service?.duration_minutes ?? 30,
-        busy: busy.data ?? [],
-        minStart: date === todayStr() ? now.getHours() * 60 + now.getMinutes() : -1,
-      }),
+  const slots = useMemo(() => {
+    const common = {
+      duration: service?.duration_minutes ?? 30,
+      busy: busy.data ?? [],
+      minStart: date === todayStr() ? now.getHours() * 60 + now.getMinutes() : -1,
+    };
+    return day.slots?.length
+      ? buildFixedSlots({ times: day.slots, ...common })
+      : buildSlots({ open: day.open_time, close: day.close_time, interval: 30, ...common });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [day.open_time, day.close_time, service, busy.data, date],
-  );
+  }, [day.open_time, day.close_time, day.slots?.join(","), service, busy.data, date]);
   useEffect(() => {
     if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
   }, [slots, time]);
