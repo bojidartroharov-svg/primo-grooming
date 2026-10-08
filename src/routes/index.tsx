@@ -143,6 +143,7 @@ function Home() {
       <footer className="mx-auto mt-10 max-w-xl border-t border-border px-4 pt-6 text-center">
         <p className="text-sm text-muted-foreground">Имаш бръснарница?</p>
         <Link to="/register-shop" className="mt-2 inline-flex font-display text-sm font-bold text-primary">Регистрирай салон →</Link>
+        <Link to="/pricing" className="mt-2 block text-xs font-semibold text-muted-foreground hover:text-primary">Цени и планове</Link>
       </footer>
       <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card/90 p-1.5 shadow-2xl backdrop-blur-md sm:hidden">
         {[
