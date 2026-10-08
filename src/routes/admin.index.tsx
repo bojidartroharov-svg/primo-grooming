@@ -252,7 +252,7 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
       if (error?.message.includes("schedule")) throw new Error("Липсва колона за графика на бръснарите — изпълнете SQL скрипта.");
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tenant"] }); qc.invalidateQueries({ queryKey: ["staff"] }); },
   });
 
   return (
