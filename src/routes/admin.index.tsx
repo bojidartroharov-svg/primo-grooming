@@ -1,9 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Clock, LogOut, Phone, X } from "lucide-react";
+import { Check, Clock, LogOut, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
+import { StaffAvatar } from "@/components/StaffAvatar";
+import type { Staff } from "@/lib/supabase";
 import {
   fetchAppointments, fetchStaff, fetchTenant, formatBGN, getAdminTenant, setAdminTenant, supabase, todayStr,
 } from "@/lib/supabase";
@@ -39,7 +41,7 @@ function AdminPage() {
   const { tenantId } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"schedule" | "hours" | "profile">("schedule");
+  const [tab, setTab] = useState<"schedule" | "staff" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
@@ -67,17 +69,20 @@ function AdminPage() {
       <AppHeader mode="admin" tenantId={tenantId} />
       <main className="mx-auto max-w-xl px-4 py-5">
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-card p-1">
-            <button className="slot !h-9 !border-0" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
-            <button className="slot !h-9 !border-0" data-active={tab === "hours"} onClick={() => setTab("hours")}>Работно време</button>
-            <button className="slot !h-9 !border-0" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
+          <div className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
           </div>
           <button onClick={logout} className="grid size-11 place-items-center rounded-xl bg-card text-muted-foreground" aria-label="Изход">
             <LogOut className="size-4" />
           </button>
         </div>
 
-        {tab === "profile" ? (
+        {tab === "staff" ? (
+          <StaffManager tenantId={tenantId} />
+        ) : tab === "profile" ? (
           <ProfileSettings tenantId={tenantId} />
         ) : tab === "hours" ? (
           <HoursSettings tenantId={tenantId} />
