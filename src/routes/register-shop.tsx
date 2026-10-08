@@ -23,7 +23,7 @@ export const Route = createFileRoute("/register-shop")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { plan?: PlanId; billing?: "monthly" | "yearly" } => ({
+  validateSearch: (s: Record<string, unknown>): { plan?: PlanId | undefined; billing?: "monthly" | "yearly" | undefined } => ({
     plan: isPlanId(s["plan"]) ? s["plan"] : undefined,
     billing: s["billing"] === "yearly" ? "yearly" : s["billing"] === "monthly" ? "monthly" : undefined,
   }),
