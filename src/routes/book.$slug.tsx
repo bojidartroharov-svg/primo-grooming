@@ -54,7 +54,8 @@ function BookingPage() {
   });
 
   const t = tenant.data;
-  const day = dayScheduleFor(date, t?.daily_schedule);
+  const barber = staff.data?.find((x) => String(x.id) === staffId);
+  const day = dayScheduleFor(date, barber?.schedule ?? t?.daily_schedule);
   const dayOff = !day.active;
   const service = services.data?.find((x) => String(x.id) === serviceId);
   const busy = useQuery({
