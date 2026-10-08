@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowLeft, Check, Store } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Store } from "lucide-react";
+import { clean, isBot } from "@/lib/antispam";
 import { toast } from "sonner";
 import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
 
@@ -31,19 +32,21 @@ function RegisterPage() {
   const qc = useQueryClient();
   const [f, setF] = useState<RegisterInput>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [hp, setHp] = useState("");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const set = (k: keyof RegisterInput) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const reg = useMutation({
     mutationFn: async (): Promise<"done" | "confirm"> => {
+      if (isBot(hp)) return "done"; // silent reject
       try {
-        const blank = (v: string) => (v.trim() === "" ? null : v.trim());
+        const blank = (v: string) => (v.trim() === "" ? null : v.trim().slice(0, 1000));
         const payload = {
-          p_name: f.name.trim(),
-          p_slug: slugify(f.name),
-          p_city: f.city.trim(),
-          p_address: f.address.trim(),
+          p_name: clean(f.name),
+          p_slug: slugify(clean(f.name)),
+          p_city: clean(f.city, 60),
+          p_address: clean(f.address, 200),
           p_latitude: Number(f.lat),
           p_longitude: Number(f.lng),
           p_image_url: blank(f.image),
@@ -82,7 +85,7 @@ function RegisterPage() {
     e.preventDefault();
     const errs = validateRegister(f);
     setErrors(errs);
-    if (Object.keys(errs).length === 0) reg.mutate();
+    if (Object.keys(errs).length === 0 && !reg.isPending) reg.mutate();
   };
 
   const coords: [number, number] | null = f.lat !== "" && f.lng !== "" && !isNaN(+f.lat) && !isNaN(+f.lng) ? [+f.lat, +f.lng] : null;
@@ -165,8 +168,9 @@ function RegisterPage() {
         </section>
 
         <p className="text-xs text-muted-foreground">Работно време по подразбиране: Пн–Сб 09:00–19:00, Нд почивен. Може да го промениш в панела.</p>
+        <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
         {reg.error && <p className="text-sm text-destructive">{(reg.error as Error).message}</p>}
-        <button className="btn-primary w-full" disabled={reg.isPending}>{reg.isPending ? "Регистриране…" : "Регистрирай салон"}</button>
+        <button className="btn-primary w-full gap-2" disabled={reg.isPending}>{reg.isPending ? <><Loader2 className="size-4 animate-spin" />Регистриране…</> : "Регистрирай салон"}</button>
       </form>
     </div>
   );

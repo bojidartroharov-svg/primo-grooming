@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock } from "lucide-react";
+import { Check, Clock, Loader2 } from "lucide-react";
+import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
@@ -36,20 +37,27 @@ function BookingPage() {
   const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [hp, setHp] = useState("");
 
   const book = useMutation({
     mutationFn: async () => {
+      if (isBot(hp)) return; // silent reject
+      const left = cooldownLeft(readLastBooking());
+      if (left > 0) throw new Error(`Моля, изчакайте ${Math.ceil(left / 1000)} сек. преди нова резервация.`);
+      const cleanName = clean(name, MAX_NAME);
+      if (!cleanName) throw new Error("Въведете име.");
       if (!PHONE_RE.test(phone.replace(/\s+/g, ""))) throw new Error(PHONE_ERR);
       const { error } = await supabase.from("appointments").insert({
         tenant_id: tid,
         service_id: serviceId,
         staff_id: staffId,
-        client_name: name.trim(),
+        client_name: cleanName,
         client_phone: phoneClean,
         start_time: new Date(`${date}T${time}:00`).toISOString(),
         status: "confirmed",
       });
       if (error) throw new Error(error.message);
+      markBooking();
     },
   });
 
@@ -155,16 +163,17 @@ function BookingPage() {
 
         <section className="space-y-3">
           <h2 className="section-title">4. Твоите данни</h2>
-          <input className="field" placeholder="Име" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
+          <input className="field" placeholder="Име" value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />
+          <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} maxLength={16} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
+          <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
           {(phoneTouched || phone.length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
           {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
         </section>
       </main>
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur-xl">
         <div className="mx-auto max-w-xl">
-          <button className="btn-primary w-full" disabled={!ready || book.isPending} onClick={() => book.mutate()}>
-            {book.isPending ? "Запазване…" : "Запази час"}
+          <button className="btn-primary w-full gap-2" disabled={!ready || book.isPending} onClick={() => { if (!book.isPending) book.mutate(); }}>
+            {book.isPending ? <><Loader2 className="size-4 animate-spin" />Запазване…</> : "Запази час"}
           </button>
         </div>
       </div>
