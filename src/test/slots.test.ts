@@ -48,3 +48,13 @@ describe("exact shop-defined slots", () => {
     expect(s.find((x) => x.time === "09:00")?.available).toBe(true);
   });
 });
+
+import { isOpenNow } from "@/lib/slots";
+describe("isOpenNow", () => {
+  const week = { "4": { active: true, open_time: "09:00", close_time: "19:00" }, "0": { active: false, open_time: "09:00", close_time: "19:00" } };
+  it("open Thursday 10:00, closed 19:00 and Sunday", () => {
+    expect(isOpenNow(week, new Date(2026, 9, 8, 10, 0))).toBe(true);
+    expect(isOpenNow(week, new Date(2026, 9, 8, 19, 0))).toBe(false);
+    expect(isOpenNow(week, new Date(2026, 9, 11, 10, 0))).toBe(false);
+  });
+});

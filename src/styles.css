@@ -67,25 +67,25 @@
 
 :root, .dark {
   --radius: 0.875rem;
-  --background: oklch(0.15 0.005 60);
+  --background: oklch(0.141 0.005 285.8);
   --foreground: oklch(0.97 0.005 80);
-  --card: oklch(0.2 0.006 60);
+  --card: oklch(0.21 0.006 285.9);
   --card-foreground: oklch(0.97 0.005 80);
-  --popover: oklch(0.2 0.006 60);
+  --popover: oklch(0.21 0.006 285.9);
   --popover-foreground: oklch(0.97 0.005 80);
-  --primary: oklch(0.8 0.15 75);
-  --primary-foreground: oklch(0.16 0.01 60);
-  --secondary: oklch(0.27 0.008 60);
+  --primary: oklch(0.77 0.165 70);
+  --primary-foreground: oklch(0.141 0.005 285.8);
+  --secondary: oklch(0.274 0.006 286);
   --secondary-foreground: oklch(0.97 0.005 80);
-  --muted: oklch(0.25 0.006 60);
-  --muted-foreground: oklch(0.68 0.01 70);
-  --accent: oklch(0.27 0.008 60);
+  --muted: oklch(0.24 0.006 286);
+  --muted-foreground: oklch(0.705 0.015 286);
+  --accent: oklch(0.274 0.006 286);
   --accent-foreground: oklch(0.97 0.005 80);
   --destructive: oklch(0.66 0.21 25);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.74 0.17 150);
   --success-foreground: oklch(0.16 0.02 150);
-  --border: oklch(1 0 0 / 9%);
+  --border: oklch(0.274 0.006 286 / 80%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.8 0.15 75);
   --chart-1: oklch(0.8 0.15 75);
@@ -121,7 +121,7 @@
   .fab { @apply grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition active:scale-95; }
   .field { @apply h-12 w-full rounded-xl border border-input bg-card px-4 text-base text-foreground outline-none [color-scheme:dark] placeholder:text-muted-foreground focus:border-primary; }
   .choice { @apply flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 transition active:scale-[0.99] data-[active=true]:border-primary data-[active=true]:bg-primary/10; }
-  .slot { @apply h-11 rounded-xl border border-border bg-card text-sm font-semibold tabular-nums transition data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground disabled:cursor-not-allowed disabled:line-through disabled:opacity-30; }
+  /*old*/ .slot-old { @apply h-11 rounded-xl border border-border bg-card text-sm font-semibold tabular-nums transition data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground disabled:cursor-not-allowed disabled:line-through disabled:opacity-30; }
   .btn-primary { @apply inline-flex h-14 items-center justify-center rounded-2xl bg-primary px-6 font-display text-sm font-bold uppercase tracking-wider text-primary-foreground transition active:scale-[0.98] disabled:opacity-40; }
   .btn-success { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-success/15 font-semibold text-success transition active:scale-95 disabled:opacity-50; }
   .btn-danger { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-destructive/15 font-semibold text-destructive transition active:scale-95 disabled:opacity-50; }
@@ -159,3 +159,21 @@
 @layer components { .map-tip-phone { @apply text-xs font-semibold text-primary; } }
 
 .hp-field { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+@layer components {
+  .glass { @apply rounded-2xl border border-border bg-card/90 shadow-2xl backdrop-blur-md; }
+  .lift { @apply transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-primary/40; }
+  .btn-primary { @apply shadow-lg shadow-primary/20 hover:brightness-110; }
+  .slot { @apply relative h-11 rounded-full border border-border bg-secondary text-sm font-semibold tabular-nums transition hover:border-primary/60 hover:bg-primary/10 data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-[0_0_18px_var(--primary)] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted/40 disabled:text-muted-foreground disabled:line-through disabled:opacity-50 disabled:hover:bg-muted/40; }
+  .choice { @apply hover:border-primary/40 data-[active=true]:shadow-[0_0_0_1px_var(--primary),0_8px_30px_-10px_var(--primary)]; }
+  .status-open { @apply inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success; }
+  .status-open::before { content: ""; @apply size-2 rounded-full bg-success shadow-[0_0_8px_var(--success)] animate-pulse; }
+  .status-closed { @apply inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive; }
+  .status-closed::before { content: ""; @apply size-2 rounded-full bg-destructive; }
+  .skeleton { @apply animate-pulse rounded-2xl bg-muted; }
+  .map-pin { @apply size-11 border-primary/70 bg-background text-primary shadow-[0_6px_20px_-4px_var(--primary)]; }
+  .map-pin[data-active="true"] { @apply bg-primary text-primary-foreground; }
+  .leaflet-popup-content-wrapper, .leaflet-tooltip.map-tip-wrap { @apply border border-border bg-card/85 backdrop-blur-md; }
+  .leaflet-control-attribution { @apply !bg-background/70 !text-muted-foreground; }
+  .leaflet-control-attribution a { @apply !text-primary; }
+}
