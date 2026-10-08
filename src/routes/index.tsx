@@ -19,7 +19,7 @@ export const Route = createFileRoute("/")({
   component: BookingPage,
 });
 
-export const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
+const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
 const PHONE_ERR = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
 
 const SLOTS = Array.from({ length: 21 }, (_, i) => {
