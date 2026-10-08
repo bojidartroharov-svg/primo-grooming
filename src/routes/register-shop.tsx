@@ -21,7 +21,7 @@ export const Route = createFileRoute("/register-shop")({
   component: RegisterPage,
 });
 
-const EMPTY: RegisterInput = { name: "", city: "", address: "", lat: "", lng: "", image: "", reviews: "", rating: "", pin: "" };
+const EMPTY: RegisterInput = { name: "", city: "", address: "", lat: "", lng: "", image: "", reviews: "", rating: "", pin: "", phone: "" };
 const OPT = <span className="normal-case tracking-normal text-muted-foreground/70"> (по избор / незадължително)</span>;
 
 function RegisterPage() {
@@ -46,6 +46,7 @@ function RegisterPage() {
         p_google_reviews_url: blank(f.reviews),
         p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
         p_pin: f.pin.trim(),
+        p_phone: f.phone.replace(/\s+/g, ""),
         p_daily_schedule: REGISTER_SCHEDULE,
       });
       if (error) throw new Error(error.message.includes("function") ? "Регистрацията още не е настроена в базата данни." : error.message);
@@ -94,6 +95,8 @@ function RegisterPage() {
             <input className="field" value={f.name} maxLength={100} onChange={set("name")} /><Err k="name" /></label>
           <label className="block space-y-1"><span className="eyebrow">Град *</span>
             <input className="field" value={f.city} maxLength={60} placeholder="София" onChange={set("city")} /><Err k="city" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона *</span>
+            <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={f.phone} maxLength={16} onChange={set("phone")} /><Err k="phone" /></label>
           <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
             <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} /><Err k="address" /></label>
         </section>

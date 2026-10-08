@@ -156,3 +156,4 @@
   .map-tip-addr { @apply text-xs text-muted-foreground; }
 }
 @layer components { .map-tip-new { @apply w-fit rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-muted-foreground; } }
+@layer components { .map-tip-phone { @apply text-xs font-semibold text-primary; } }

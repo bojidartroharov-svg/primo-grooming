@@ -28,13 +28,14 @@ export const REGISTER_SCHEDULE: WeekSchedule = Object.fromEntries(
 
 export type RegisterInput = {
   name: string; city: string; address: string; lat: string; lng: string;
-  image: string; reviews: string; rating: string; pin: string;
+  image: string; reviews: string; rating: string; pin: string; phone: string;
 };
 
 export function validateRegister(f: RegisterInput): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.name.trim()) e["name"] = "Въведете име на салона.";
   if (!f.city.trim()) e["city"] = "Въведете град.";
+  if (!PHONE_RE.test(f.phone.replace(/\s+/g, ""))) e["phone"] = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
   if (!f.address.trim()) e["address"] = "Въведете адрес.";
   const lat = Number(f.lat), lng = Number(f.lng);
   if (f.lat === "" || f.lng === "" || Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
@@ -49,3 +50,5 @@ export function validateRegister(f: RegisterInput): Record<string, string> {
   if (!/^\d{4,8}$/.test(f.pin.trim())) e["pin"] = "ПИН кодът трябва да е от 4 до 8 цифри.";
   return e;
 }
+
+export const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;

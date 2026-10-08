@@ -200,17 +200,21 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
   const [reviews, setReviews] = useState("");
   const [rating, setRating] = useState("");
   const [imgOk, setImgOk] = useState(true);
+  const [phone, setPhone] = useState("");
 
   useEffect(() => {
     const t = tenant.data;
     if (!t) return;
     setImage(t.image_url ?? "");
+    setPhone(t.phone ?? "");
     setReviews(t.google_reviews_url ?? "");
     setRating(t.rating != null ? String(t.rating) : "");
   }, [tenant.data]);
 
   const save = useMutation({
     mutationFn: async () => {
+      const ph = phone.replace(/\s+/g, "");
+      if (!/^(\+359|0)8[7-9]\d{7}$/.test(ph)) throw new Error("Моля, въведете валиден български телефонен номер (напр. 0888123456).");
       const url = (v: string) => (v.trim() === "" ? null : /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : false);
       const img = url(image), rev = url(reviews);
       if (img === false) throw new Error("Линкът към снимката трябва да започва с https://");
@@ -218,7 +222,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       const r = rating.trim() === "" ? null : Number(rating.replace(",", "."));
       if (r !== null && (Number.isNaN(r) || r < 0 || r > 5)) throw new Error("Оценката трябва да е между 0 и 5.");
       const { error } = await supabase.from("tenants")
-        .update({ image_url: img, google_reviews_url: rev, rating: r }).eq("id", tenantId);
+        .update({ phone: ph, image_url: img, google_reviews_url: rev, rating: r }).eq("id", tenantId);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
@@ -230,6 +234,9 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <div className="grid aspect-video place-items-center overflow-hidden rounded-xl bg-muted text-4xl text-muted-foreground">
         {image && imgOk ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setImgOk(false)} /> : "✂"}
       </div>
+      <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона</span>
+        <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} maxLength={16}
+          onChange={(e) => setPhone(e.target.value)} /></label>
       <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business (по избор)</span>
         <input className="field" type="url" placeholder="https://…" value={image} maxLength={1000}
           onChange={(e) => { setImage(e.target.value); setImgOk(true); }} /></label>
