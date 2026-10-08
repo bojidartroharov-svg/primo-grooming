@@ -1,0 +1,30 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Scissors, CalendarCheck, LayoutDashboard } from "lucide-react";
+import { fetchTenant } from "@/lib/supabase";
+
+export function AppHeader({ mode }: { mode: "client" | "admin" }) {
+  const { data } = useQuery({ queryKey: ["tenant"], queryFn: fetchTenant });
+  return (
+    <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+        <div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <Scissors className="size-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{mode === "admin" ? "Табло" : "Онлайн резервация"}</p>
+          <h1 className="truncate font-display text-lg font-bold leading-tight">
+            {data?.name ?? "Gentlemen's Barber Sofia"}
+          </h1>
+        </div>
+        <Link
+          to={mode === "admin" ? "/" : "/admin"}
+          className="fab"
+          aria-label={mode === "admin" ? "Клиентски изглед" : "Админ табло"}
+        >
+          {mode === "admin" ? <CalendarCheck className="size-5" /> : <LayoutDashboard className="size-5" />}
+        </Link>
+      </div>
+    </header>
+  );
+}

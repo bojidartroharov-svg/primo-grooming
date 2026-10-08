@@ -1,24 +1,128 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Check, Clock } from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import { fetchServices, fetchStaff, formatBGN, supabase, TENANT_ID, todayStr } from "@/lib/supabase";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Запази час — Gentlemen's Barber Sofia" },
+      { name: "description", content: "Резервирай час за подстригване и бръснене в Gentlemen's Barber Sofia." },
+      { property: "og:title", content: "Запази час — Gentlemen's Barber Sofia" },
+      { property: "og:description", content: "Онлайн резервация за бръснарница в София." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: BookingPage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const SLOTS = Array.from({ length: 21 }, (_, i) => {
+  const m = 9 * 60 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+});
+
+function BookingPage() {
+  const services = useQuery({ queryKey: ["services"], queryFn: fetchServices });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: fetchStaff });
+  const [serviceId, setServiceId] = useState<string>("");
+  const [staffId, setStaffId] = useState<string>("");
+  const [date, setDate] = useState(todayStr());
+  const [time, setTime] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+
+  const book = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("appointments").insert({
+        tenant_id: TENANT_ID,
+        service_id: serviceId,
+        staff_id: staffId,
+        client_name: name.trim(),
+        client_phone: phone.trim(),
+        start_time: new Date(`${date}T${time}:00`).toISOString(),
+        status: "confirmed",
+      });
+      if (error) throw new Error(error.message);
+    },
+  });
+
+  const ready = serviceId && staffId && date && time && name.trim() && phone.trim();
+
+  if (book.isSuccess)
+    return (
+      <div className="min-h-screen">
+        <AppHeader mode="client" />
+        <main className="mx-auto max-w-xl px-4 py-16 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground">
+            <Check className="size-8" />
+          </div>
+          <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
+          <p className="mt-2 text-muted-foreground">{date} в {time} ч. Очакваме те, {name}.</p>
+          <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
+        </main>
+      </div>
+    );
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen pb-32">
+      <AppHeader mode="client" />
+      <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
+        <section>
+          <h2 className="section-title">1. Услуга</h2>
+          {services.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
+          {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
+          <div className="space-y-2">
+            {services.data?.map((s) => (
+              <button key={s.id} onClick={() => setServiceId(String(s.id))} className="choice" data-active={serviceId === String(s.id)}>
+                <div className="flex-1 text-left">
+                  <p className="font-semibold">{s.name}</p>
+                  <p className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" />{s.duration_minutes} мин</p>
+                </div>
+                <span className="font-display font-bold text-primary">{formatBGN(s.price_bgn)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="section-title">2. Бръснар</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {staff.data?.map((b) => (
+              <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice flex-col !items-start" data-active={staffId === String(b.id)}>
+                <span className="grid size-10 place-items-center rounded-full bg-secondary font-display font-bold">{b.name.charAt(0)}</span>
+                <span className="font-semibold">{b.name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="section-title">3. Дата и час</h2>
+          <input type="date" className="field" value={date} min={todayStr()} onChange={(e) => setDate(e.target.value)} />
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {SLOTS.map((t) => (
+              <button key={t} onClick={() => setTime(t)} className="slot" data-active={time === t}>{t}</button>
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="section-title">4. Твоите данни</h2>
+          <input className="field" placeholder="Име" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field" type="tel" placeholder="Телефон" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
+        </section>
+      </main>
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur-xl">
+        <div className="mx-auto max-w-xl">
+          <button className="btn-primary w-full" disabled={!ready || book.isPending} onClick={() => book.mutate()}>
+            {book.isPending ? "Запазване…" : "Запази час"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
