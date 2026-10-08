@@ -13,7 +13,7 @@ export type Tenant = { id: string; name: string; slug: string; phone: string | n
   opening_time?: string | null; closing_time?: string | null; working_days?: number[] | null; slot_interval_minutes?: number | null;
   daily_schedule?: import("./slots").WeekSchedule | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
-export type Staff = { id: string | number; name: string };
+export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null };
 export type Appointment = {
   id: string | number;
   start_time: string;

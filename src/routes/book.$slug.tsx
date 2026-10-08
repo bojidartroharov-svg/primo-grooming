@@ -5,6 +5,7 @@ import { Check, Clock } from "lucide-react";
 import { buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
+import { StaffAvatar } from "@/components/StaffAvatar";
 
 export const Route = createFileRoute("/book/$slug")({
   head: () => ({
@@ -123,11 +124,14 @@ function BookingPage() {
 
         <section>
           <h2 className="section-title">2. Бръснар</h2>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {staff.data?.map((b) => (
-              <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice flex-col !items-start" data-active={staffId === String(b.id)}>
-                <span className="grid size-10 place-items-center rounded-full bg-secondary font-display font-bold">{b.name.charAt(0)}</span>
-                <span className="font-semibold">{b.name}</span>
+              <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice !items-start gap-3 text-left" data-active={staffId === String(b.id)}>
+                <StaffAvatar name={b.name} url={b.avatar_url} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{b.name}</span>
+                  {b.bio?.trim() && <span className="mt-0.5 block text-sm text-muted-foreground line-clamp-3">{b.bio}</span>}
+                </span>
               </button>
             ))}
           </div>

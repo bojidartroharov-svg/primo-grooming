@@ -1,9 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Clock, LogOut, Phone, X } from "lucide-react";
+import { Check, Clock, LogOut, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
+import { StaffAvatar } from "@/components/StaffAvatar";
+import type { Staff } from "@/lib/supabase";
 import {
   fetchAppointments, fetchStaff, fetchTenant, formatBGN, getAdminTenant, setAdminTenant, supabase, todayStr,
 } from "@/lib/supabase";
@@ -39,7 +41,7 @@ function AdminPage() {
   const { tenantId } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"schedule" | "hours" | "profile">("schedule");
+  const [tab, setTab] = useState<"schedule" | "staff" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
@@ -67,17 +69,20 @@ function AdminPage() {
       <AppHeader mode="admin" tenantId={tenantId} />
       <main className="mx-auto max-w-xl px-4 py-5">
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-card p-1">
-            <button className="slot !h-9 !border-0" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
-            <button className="slot !h-9 !border-0" data-active={tab === "hours"} onClick={() => setTab("hours")}>Работно време</button>
-            <button className="slot !h-9 !border-0" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
+          <div className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
+            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
           </div>
           <button onClick={logout} className="grid size-11 place-items-center rounded-xl bg-card text-muted-foreground" aria-label="Изход">
             <LogOut className="size-4" />
           </button>
         </div>
 
-        {tab === "profile" ? (
+        {tab === "staff" ? (
+          <StaffManager tenantId={tenantId} />
+        ) : tab === "profile" ? (
           <ProfileSettings tenantId={tenantId} />
         ) : tab === "hours" ? (
           <HoursSettings tenantId={tenantId} />
@@ -251,6 +256,93 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>
         {save.isPending ? "Запазване…" : "Запази"}
       </button>
+    </section>
+  );
+}
+
+type StaffForm = { id: string | number | null; name: string; bio: string; avatar: string };
+const EMPTY_STAFF: StaffForm = { id: null, name: "", bio: "", avatar: "" };
+
+function StaffManager({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
+  const [form, setForm] = useState<StaffForm | null>(null);
+
+  const save = useMutation({
+    mutationFn: async (f: StaffForm) => {
+      const name = f.name.trim();
+      if (!name) throw new Error("Въведете име на бръснаря.");
+      const avatar = f.avatar.trim();
+      if (avatar && !/^https:\/\/\S+$/.test(avatar)) throw new Error("Линкът към снимката трябва да започва с https://");
+      const row = { name, bio: f.bio.trim() || null, avatar_url: avatar || null };
+      const { error } = f.id == null
+        ? await supabase.from("staff").insert({ ...row, tenant_id: tenantId })
+        : await supabase.from("staff").update(row).eq("id", f.id).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { setForm(null); qc.invalidateQueries({ queryKey: ["staff"] }); },
+  });
+
+  const remove = useMutation({
+    mutationFn: async (s: Staff) => {
+      if (!confirm(`Изтриване на ${s.name}?`)) return;
+      const { error } = await supabase.from("staff").delete().eq("id", s.id).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message.includes("foreign key") ? "Бръснарят има записани часове и не може да бъде изтрит." : error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["staff"] }),
+  });
+
+  return (
+    <section className="mt-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display font-bold">Бръснари / Екип</h2>
+        {!form && (
+          <button className="btn-primary !h-10 !px-4 text-sm" onClick={() => { save.reset(); setForm(EMPTY_STAFF); }}>
+            <Plus className="size-4" />Добави бръснар
+          </button>
+        )}
+      </div>
+
+      {form && (
+        <div className="space-y-3 rounded-2xl border-2 border-primary/50 bg-card p-5">
+          <p className="font-semibold">{form.id == null ? "Нов бръснар" : "Редакция"}</p>
+          <div className="flex justify-center"><StaffAvatar name={form.name || "?"} url={form.avatar} size="size-20" key={form.avatar} /></div>
+          <label className="block space-y-1"><span className="eyebrow">Име на бръснаря *</span>
+            <input className="field" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="block space-y-1"><span className="eyebrow">Описание / Характеристика (по избор)</span>
+            <textarea className="field !h-24 py-2" value={form.bio} maxLength={500} placeholder="10 години опит, класически бръснения…"
+              onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
+          <label className="block space-y-1"><span className="eyebrow">Снимка / Аватар URL (по избор)</span>
+            <input className="field" type="url" placeholder="https://…" value={form.avatar} maxLength={1000}
+              onChange={(e) => setForm({ ...form, avatar: e.target.value })} /></label>
+          {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <button className="slot" onClick={() => setForm(null)}>Отказ</button>
+            <button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate(form)}>{save.isPending ? "Запазване…" : "Запази"}</button>
+          </div>
+        </div>
+      )}
+
+      {staff.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
+      {staff.error && <p className="text-destructive">{(staff.error as Error).message}</p>}
+      {remove.error && <p className="text-sm text-destructive">{(remove.error as Error).message}</p>}
+      {staff.data?.length === 0 && <p className="py-6 text-center text-muted-foreground">Все още няма добавени бръснари.</p>}
+      <ul className="space-y-3">
+        {staff.data?.map((s) => (
+          <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+            <StaffAvatar name={s.name} url={s.avatar_url} />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{s.name}</p>
+              {s.bio?.trim() && <p className="mt-0.5 text-sm text-muted-foreground">{s.bio}</p>}
+            </div>
+            <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
+              onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, bio: s.bio ?? "", avatar: s.avatar_url ?? "" }); }}>
+              <Pencil className="size-4" /></button>
+            <button className="grid size-9 place-items-center rounded-lg bg-muted text-destructive" aria-label="Изтрий"
+              disabled={remove.isPending} onClick={() => remove.mutate(s)}><Trash2 className="size-4" /></button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
