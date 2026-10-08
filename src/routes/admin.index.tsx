@@ -207,6 +207,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
   const [rating, setRating] = useState("");
   const [imgOk, setImgOk] = useState(true);
   const [phone, setPhone] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     const t = tenant.data;
@@ -253,7 +254,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
           onChange={(e) => setRating(e.target.value)} /></label>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
-      <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>
+      <button className="btn-primary w-full" disabled={save.isPending || uploading} onClick={() => save.mutate()}>
         {save.isPending ? "Запазване…" : "Запази"}
       </button>
     </section>
@@ -267,6 +268,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const [form, setForm] = useState<StaffForm | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const save = useMutation({
     mutationFn: async (f: StaffForm) => {
