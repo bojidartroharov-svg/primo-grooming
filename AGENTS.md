@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Shop owners sign in with Supabase email/password; each tenant has owner_id + status (pending/approved/rejected) and only approved shops are public or manageable. Why: replaces insecure shared PINs and lets the platform owner vet shops.
+- Database access rules live in RLS (is_tenant_owner / is_super_admin security-definer helpers); busy slots come from the get_busy RPC so guests never read client names/phones. Why: the app is client-only, so the database is the only real security boundary.
