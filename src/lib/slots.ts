@@ -31,7 +31,7 @@ export function buildSlots(opts: {
   return out;
 }
 
-export type DaySchedule = { active: boolean; open_time: string; close_time: string };
+export type DaySchedule = { active: boolean; open_time: string; close_time: string; slots?: string[] };
 export type WeekSchedule = Record<string, DaySchedule>;
 
 /** Keys "0".."6" match JS getDay(): 0 = Sunday, 1 = Monday … 6 = Saturday. */
@@ -49,3 +49,16 @@ export function dayScheduleFor(date: string, week: WeekSchedule | null | undefin
   const d = String(new Date(`${date}T12:00:00`).getDay());
   return week?.[d] ?? DEFAULT_WEEK[d]!;
 }
+
+/** Exact start times chosen by the shop (e.g. ["09:00","10:30"]), sorted, with clashes marked unavailable. */
+export function buildFixedSlots(opts: { times: string[]; duration: number; busy: Busy[]; minStart?: number }) {
+  const { times, duration, busy, minStart = -1 } = opts;
+  return [...new Set(times)].sort().map((time) => {
+    const s = toMin(time);
+    const clash = busy.some((b) => s < b.end && s + duration > b.start);
+    return { time, available: !clash && s > minStart };
+  });
+}
+
+/** All half-hour marks between 06:00 and 22:30 — the grid owners pick from. */
+export const HALF_HOURS = Array.from({ length: 34 }, (_, i) => toHHMM(360 + i * 30));
