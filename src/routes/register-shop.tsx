@@ -2,7 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Check, Store } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+
+const REG_ERR = "Грешка при регистрация. Моля, проверете въведените данни или опитайте отново.";
 import { REGISTER_SCHEDULE, slugify, validateRegister, type RegisterInput } from "@/lib/register";
 
 const PickMap = lazy(() => import("@/components/PickMap"));
@@ -34,25 +37,35 @@ function RegisterPage() {
 
   const reg = useMutation({
     mutationFn: async () => {
-      const blank = (v: string) => (v.trim() === "" ? null : v.trim());
-      const { data, error } = await supabase.rpc("register_shop", {
-        p_name: f.name.trim(),
-        p_slug: slugify(f.name),
-        p_city: f.city.trim(),
-        p_address: f.address.trim(),
-        p_latitude: Number(f.lat),
-        p_longitude: Number(f.lng),
-        p_image_url: blank(f.image),
-        p_google_reviews_url: blank(f.reviews),
-        p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
-        p_pin: f.pin.trim(),
-        p_phone: f.phone.replace(/\s+/g, ""),
-        p_daily_schedule: REGISTER_SCHEDULE,
-      });
-      if (error) throw new Error(error.message.includes("function") ? "Регистрацията още не е настроена в базата данни." : error.message);
-      return data as string;
+      try {
+        const blank = (v: string) => (v.trim() === "" ? null : v.trim());
+        const { data, error } = await supabase.rpc("register_shop", {
+          p_name: f.name.trim(),
+          p_slug: slugify(f.name),
+          p_city: f.city.trim(),
+          p_address: f.address.trim(),
+          p_latitude: Number(f.lat),
+          p_longitude: Number(f.lng),
+          p_image_url: blank(f.image),
+          p_google_reviews_url: blank(f.reviews),
+          p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
+          p_pin: f.pin.trim(),
+          p_phone: f.phone.replace(/\s+/g, ""),
+          p_daily_schedule: REGISTER_SCHEDULE,
+        });
+        if (error) throw error;
+        if (!data) throw new Error("No tenant id returned");
+        return data as string;
+      } catch (err) {
+        console.error("Registration error:", err);
+        throw new Error(REG_ERR);
+      }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenants"] }),
+    onSuccess: () => {
+      toast.success("Салонът е регистриран успешно!");
+      qc.invalidateQueries({ queryKey: ["tenants"] });
+    },
+    onError: () => toast.error(REG_ERR),
   });
 
   const submit = (e: React.FormEvent) => {
