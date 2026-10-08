@@ -62,3 +62,14 @@ export function buildFixedSlots(opts: { times: string[]; duration: number; busy:
 
 /** All half-hour marks between 06:00 and 22:30 — the grid owners pick from. */
 export const HALF_HOURS = Array.from({ length: 34 }, (_, i) => toHHMM(360 + i * 30));
+
+/** Is the shop open at `now` according to its weekly schedule? */
+export function isOpenNow(week: WeekSchedule | null | undefined, now = new Date()) {
+  const d = week?.[String(now.getDay())] ?? DEFAULT_WEEK[String(now.getDay())]!;
+  if (!d.active) return false;
+  const m = now.getHours() * 60 + now.getMinutes();
+  const toM = (t: string) => { const [h, mm] = t.split(":").map(Number); return h! * 60 + (mm ?? 0); };
+  const open = d.slots?.length ? toM([...d.slots].sort()[0]!) : toM(d.open_time);
+  const close = d.slots?.length ? toM([...d.slots].sort().at(-1)!) + 30 : toM(d.close_time);
+  return m >= open && m < close;
+}

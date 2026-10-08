@@ -114,7 +114,7 @@ function BookingPage() {
         <section>
           <h2 className="section-title">1. Услуга</h2>
           {tenant.error && <p className="text-destructive">Бръснарницата не е намерена.</p>}
-          {(tenant.isLoading || services.isLoading) && <p className="text-muted-foreground">Зареждане…</p>}
+          {(tenant.isLoading || services.isLoading) && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20" />)}</div>}
           {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
           <div className="space-y-2">
             {services.data?.map((s) => (
