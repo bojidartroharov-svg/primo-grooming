@@ -207,13 +207,25 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
 function HoursSettings({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
+  const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
+  const [target, setTarget] = useState("shop");
   const [week, setWeek] = useState<WeekSchedule>(DEFAULT_WEEK);
   const [sel, setSel] = useState("1");
   const [custom, setCustom] = useState("");
+  const member = staff.data?.find((s) => String(s.id) === target);
 
   useEffect(() => {
-    if (tenant.data?.daily_schedule) setWeek({ ...DEFAULT_WEEK, ...tenant.data.daily_schedule });
-  }, [tenant.data]);
+    const src = member?.schedule ?? tenant.data?.daily_schedule;
+    setWeek({ ...DEFAULT_WEEK, ...(src ?? {}) });
+  }, [tenant.data, member, target]);
+
+  const resetMember = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("staff").update({ schedule: null }).eq("id", target).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["staff"] }),
+  });
 
   const day = week[sel]!;
   const times = day.slots?.length
@@ -234,7 +246,10 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
         const w = week[String(d.v)]!;
         if (w.active && w.slots && w.slots.length === 0) throw new Error(`${d.l}: изберете поне един час или го направете почивен.`);
       }
-      const { error } = await supabase.from("tenants").update({ daily_schedule: week }).eq("id", tenantId);
+      const { error } = target === "shop"
+        ? await supabase.from("tenants").update({ daily_schedule: week }).eq("id", tenantId)
+        : await supabase.from("staff").update({ schedule: week }).eq("id", target).eq("tenant_id", tenantId);
+      if (error?.message.includes("schedule")) throw new Error("Липсва колона за графика на бръснарите — изпълнете SQL скрипта.");
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
@@ -243,6 +258,17 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
   return (
     <section className="mt-5 space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 font-display font-bold"><Clock className="size-4 text-primary" />Часове за записване</h2>
+      <label className="block space-y-1"><span className="eyebrow">График на</span>
+        <select className="field" value={target} onChange={(e) => { setTarget(e.target.value); save.reset(); }}>
+          <option value="shop">Целия салон (по подразбиране)</option>
+          {staff.data?.map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
+        </select></label>
+      {target !== "shop" && (
+        <p className="text-xs text-muted-foreground">
+          {member?.schedule ? "Този бръснар има собствен график." : "Този бръснар използва графика на салона, докато не запазите собствен."}
+          {member?.schedule && <button className="ml-2 text-primary underline" onClick={() => resetMember.mutate()}>Върни към графика на салона</button>}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">Изберете ден и маркирайте точните часове, в които клиентите могат да се запишат.</p>
       <div className="grid grid-cols-7 gap-1">
         {DAYS.map((d) => {
