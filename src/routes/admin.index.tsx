@@ -39,7 +39,7 @@ function AdminPage() {
   const { tenantId } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"schedule" | "hours">("schedule");
+  const [tab, setTab] = useState<"schedule" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
@@ -67,16 +67,19 @@ function AdminPage() {
       <AppHeader mode="admin" tenantId={tenantId} />
       <main className="mx-auto max-w-xl px-4 py-5">
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-card p-1">
+          <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-card p-1">
             <button className="slot !h-9 !border-0" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
             <button className="slot !h-9 !border-0" data-active={tab === "hours"} onClick={() => setTab("hours")}>Работно време</button>
+            <button className="slot !h-9 !border-0" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
           </div>
           <button onClick={logout} className="grid size-11 place-items-center rounded-xl bg-card text-muted-foreground" aria-label="Изход">
             <LogOut className="size-4" />
           </button>
         </div>
 
-        {tab === "hours" ? (
+        {tab === "profile" ? (
+          <ProfileSettings tenantId={tenantId} />
+        ) : tab === "hours" ? (
           <HoursSettings tenantId={tenantId} />
         ) : (
           <>
@@ -181,6 +184,61 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
           );
         })}
       </ul>
+      {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
+      {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
+      <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>
+        {save.isPending ? "Запазване…" : "Запази"}
+      </button>
+    </section>
+  );
+}
+
+function ProfileSettings({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
+  const [image, setImage] = useState("");
+  const [reviews, setReviews] = useState("");
+  const [rating, setRating] = useState("");
+  const [imgOk, setImgOk] = useState(true);
+
+  useEffect(() => {
+    const t = tenant.data;
+    if (!t) return;
+    setImage(t.image_url ?? "");
+    setReviews(t.google_reviews_url ?? "");
+    setRating(t.rating != null ? String(t.rating) : "");
+  }, [tenant.data]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const url = (v: string) => (v.trim() === "" ? null : /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : false);
+      const img = url(image), rev = url(reviews);
+      if (img === false) throw new Error("Линкът към снимката трябва да започва с https://");
+      if (rev === false) throw new Error("Линкът към отзивите трябва да започва с https://");
+      const r = rating.trim() === "" ? null : Number(rating.replace(",", "."));
+      if (r !== null && (Number.isNaN(r) || r < 0 || r > 5)) throw new Error("Оценката трябва да е между 0 и 5.");
+      const { error } = await supabase.from("tenants")
+        .update({ image_url: img, google_reviews_url: rev, rating: r }).eq("id", tenantId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
+  });
+
+  return (
+    <section className="mt-5 space-y-4 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-display font-bold">Профил на салона</h2>
+      <div className="grid aspect-video place-items-center overflow-hidden rounded-xl bg-muted text-4xl text-muted-foreground">
+        {image && imgOk ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setImgOk(false)} /> : "✂"}
+      </div>
+      <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business (URL)</span>
+        <input className="field" type="url" placeholder="https://…" value={image} maxLength={1000}
+          onChange={(e) => { setImage(e.target.value); setImgOk(true); }} /></label>
+      <label className="block space-y-1"><span className="eyebrow">Линк към Google отзиви</span>
+        <input className="field" type="url" placeholder="https://g.page/r/…/review" value={reviews} maxLength={1000}
+          onChange={(e) => setReviews(e.target.value)} /></label>
+      <label className="block space-y-1"><span className="eyebrow">Оценка (0–5)</span>
+        <input className="field" inputMode="decimal" placeholder="4.9" value={rating} maxLength={4}
+          onChange={(e) => setRating(e.target.value)} /></label>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
       <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>

@@ -7,7 +7,7 @@ type Props = {
   shops: Tenant[];
   selectedId?: string | undefined;
   user?: [number, number] | null | undefined;
-  onSelect: (id: string) => void;
+  onOpen: (slug: string) => void;
 };
 
 const pin = (active: boolean) =>
@@ -21,16 +21,18 @@ const pin = (active: boolean) =>
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function popupHtml(s: Tenant) {
-  const r = s.rating != null ? Number(s.rating) : null;
-  const stars = r != null ? "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r)) : "";
-  const url = s.google_reviews_url && /^https?:\/\//.test(s.google_reviews_url) ? s.google_reviews_url : null;
-  return `<div class="map-popup"><strong>${esc(s.name)}</strong>${
-    r != null ? `<div class="map-popup-rating">${stars} ${r.toFixed(1)}</div>` : ""
-  }${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Google Отзиви ↗</a>` : ""}</div>`;
+function tooltipHtml(s: Tenant) {
+  const r = s.rating != null ? Number(s.rating).toFixed(1) : null;
+  const img = s.image_url && /^https:\/\//.test(s.image_url) ? s.image_url : null;
+  const ph = `<div class="map-tip-ph"${img ? ' style="display:none"' : ""}>✂</div>`;
+  return `<div class="map-tip">${
+    img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">` : ""
+  }${ph}<div class="map-tip-body"><strong>${esc(s.name)}</strong>${
+    r ? `<span class="map-tip-rating">⭐ ${r}</span>` : ""
+  }${s.address ? `<span class="map-tip-addr">${esc(s.address)}</span>` : ""}</div></div>`;
 }
 
-export default function ShopMap({ shops, selectedId, user, onSelect }: Props) {
+export default function ShopMap({ shops, selectedId, user, onOpen }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -52,15 +54,15 @@ export default function ShopMap({ shops, selectedId, user, onSelect }: Props) {
     g.clearLayers();
     shops.forEach((s) => {
       L.marker([s.latitude!, s.longitude!], { icon: pin(s.id === selectedId) })
-        .bindPopup(popupHtml(s))
-        .on("click", () => onSelect(s.id))
+        .bindTooltip(tooltipHtml(s), { direction: "top", offset: [0, -40], className: "map-tip-wrap", opacity: 1 })
+        .on("click", () => onOpen(s.slug))
         .addTo(g);
     });
     if (user) L.circleMarker(user, { radius: 8, color: "#fff", weight: 3, fillColor: "#3b82f6", fillOpacity: 1 }).addTo(g);
     const sel = shops.find((s) => s.id === selectedId);
     if (sel && user) m.fitBounds(L.latLngBounds([user, [sel.latitude!, sel.longitude!]]), { padding: [60, 60], maxZoom: 16 });
     else if (sel) m.setView([sel.latitude!, sel.longitude!], 15);
-  }, [shops, selectedId, user, onSelect]);
+  }, [shops, selectedId, user, onOpen]);
 
   return <div ref={el} className="h-full w-full" />;
 }
