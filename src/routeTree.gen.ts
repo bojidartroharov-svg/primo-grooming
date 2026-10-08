@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as RegisterShopRouteImport } from './routes/register-shop'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
@@ -17,6 +18,11 @@ import { Route as BookSlugRouteImport } from './routes/book.$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterShopRoute = RegisterShopRouteImport.update({
+  id: '/register-shop',
+  path: '/register-shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -37,12 +43,14 @@ const BookSlugRoute = BookSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/register-shop': typeof RegisterShopRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/register-shop': typeof RegisterShopRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/admin': typeof AdminIndexRoute
@@ -50,20 +58,28 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/register-shop': typeof RegisterShopRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin/login' | '/book/$slug' | '/admin/'
+  fullPaths: '/' | '/register-shop' | '/admin/login' | '/book/$slug' | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin/login' | '/book/$slug' | '/admin'
-  id: '__root__' | '/' | '/admin/login' | '/book/$slug' | '/admin/'
+  to: '/' | '/register-shop' | '/admin/login' | '/book/$slug' | '/admin'
+  id:
+    | '__root__'
+    | '/'
+    | '/register-shop'
+    | '/admin/login'
+    | '/book/$slug'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  RegisterShopRoute: typeof RegisterShopRoute
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -76,6 +92,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register-shop': {
+      id: '/register-shop'
+      path: '/register-shop'
+      fullPath: '/register-shop'
+      preLoaderRoute: typeof RegisterShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -104,6 +127,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  RegisterShopRoute: RegisterShopRoute,
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,
   AdminIndexRoute: AdminIndexRoute,

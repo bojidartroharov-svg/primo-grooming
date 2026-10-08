@@ -1,0 +1,51 @@
+import { DEFAULT_WEEK, type WeekSchedule } from "./slots";
+
+const BG: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
+  н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh",
+  щ: "sht", ъ: "a", ь: "y", ю: "yu", я: "ya",
+};
+
+export function slugify(name: string) {
+  const s = name
+    .toLowerCase()
+    .split("")
+    .map((c) => BG[c] ?? c)
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return s || "salon";
+}
+
+/** New shops: Mon–Sat 09:00–19:00, Sunday closed. */
+export const REGISTER_SCHEDULE: WeekSchedule = Object.fromEntries(
+  Object.keys(DEFAULT_WEEK).map((k) => [
+    k,
+    { active: k !== "0", open_time: "09:00", close_time: "19:00" },
+  ]),
+);
+
+export type RegisterInput = {
+  name: string; city: string; address: string; lat: string; lng: string;
+  image: string; reviews: string; rating: string; pin: string;
+};
+
+export function validateRegister(f: RegisterInput): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!f.name.trim()) e["name"] = "Въведете име на салона.";
+  if (!f.city.trim()) e["city"] = "Въведете град.";
+  if (!f.address.trim()) e["address"] = "Въведете адрес.";
+  const lat = Number(f.lat), lng = Number(f.lng);
+  if (f.lat === "" || f.lng === "" || Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+    e["coords"] = "Посочете местоположение на картата.";
+  const url = (v: string) => v.trim() === "" || /^https:\/\/\S+$/.test(v.trim());
+  if (!url(f.image)) e["image"] = "Линкът трябва да започва с https://";
+  if (!url(f.reviews)) e["reviews"] = "Линкът трябва да започва с https://";
+  if (f.rating.trim() !== "") {
+    const r = Number(f.rating.replace(",", "."));
+    if (Number.isNaN(r) || r < 0 || r > 5) e["rating"] = "Оценката трябва да е между 0 и 5.";
+  }
+  if (!/^\d{4,8}$/.test(f.pin.trim())) e["pin"] = "ПИН кодът трябва да е от 4 до 8 цифри.";
+  return e;
+}
