@@ -4,7 +4,7 @@ export function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join("") || "?";
 }
 
-export function StaffAvatar({ name, url, size = "size-12" }: { name: string; url?: string | null; size?: string }) {
+export function StaffAvatar({ name, url, size = "size-12" }: { name: string; url?: string | null | undefined; size?: string }) {
   const [ok, setOk] = useState(true);
   const src = url?.trim();
   return (
