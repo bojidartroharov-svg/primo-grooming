@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Clock } from "lucide-react";
+import { buildSlots, isWorkingDay } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
-import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, todayStr } from "@/lib/supabase";
+import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
 
 export const Route = createFileRoute("/book/$slug")({
   head: () => ({
@@ -21,11 +22,6 @@ export const Route = createFileRoute("/book/$slug")({
 
 const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
 const PHONE_ERR = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
-
-const SLOTS = Array.from({ length: 21 }, (_, i) => {
-  const m = 9 * 60 + i * 30;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-});
 
 function BookingPage() {
   const { slug } = Route.useParams();
@@ -56,10 +52,37 @@ function BookingPage() {
     },
   });
 
+  const t = tenant.data;
+  const workingDays = t?.working_days ?? [1, 2, 3, 4, 5, 6];
+  const dayOff = !isWorkingDay(date, workingDays);
+  const service = services.data?.find((x) => String(x.id) === serviceId);
+  const busy = useQuery({
+    queryKey: ["busy", tid, staffId, date],
+    queryFn: () => fetchBusy(tid!, staffId, date),
+    enabled: !!tid && !!staffId && !dayOff,
+  });
+  const now = new Date();
+  const slots = useMemo(
+    () =>
+      buildSlots({
+        open: t?.opening_time ?? "09:00",
+        close: t?.closing_time ?? "19:00",
+        interval: t?.slot_interval_minutes ?? 30,
+        duration: service?.duration_minutes ?? 30,
+        busy: busy.data ?? [],
+        minStart: date === todayStr() ? now.getHours() * 60 + now.getMinutes() : -1,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, service, busy.data, date],
+  );
+  useEffect(() => {
+    if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
+  }, [slots, time]);
+
   const phoneClean = phone.replace(/\s+/g, "");
   const phoneValid = PHONE_RE.test(phoneClean);
   const [phoneTouched, setPhoneTouched] = useState(false);
-  const ready = phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
+  const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
   if (book.isSuccess)
     return (
@@ -113,11 +136,18 @@ function BookingPage() {
         <section>
           <h2 className="section-title">3. Дата и час</h2>
           <input type="date" className="field" value={date} min={todayStr()} onChange={(e) => setDate(e.target.value)} />
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {SLOTS.map((t) => (
-              <button key={t} onClick={() => setTime(t)} className="slot" data-active={time === t}>{t}</button>
-            ))}
-          </div>
+          {dayOff ? (
+            <p className="mt-3 rounded-xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
+          ) : !serviceId || !staffId ? (
+            <p className="mt-3 text-sm text-muted-foreground">Избери услуга и бръснар, за да видиш свободните часове.</p>
+          ) : (
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {slots.map((s) => (
+                <button key={s.time} disabled={!s.available} onClick={() => setTime(s.time)} className="slot" data-active={time === s.time}>{s.time}</button>
+              ))}
+              {slots.every((s) => !s.available) && <p className="col-span-4 text-sm text-muted-foreground">Няма свободни часове за този ден.</p>}
+            </div>
+          )}
         </section>
 
         <section className="space-y-3">

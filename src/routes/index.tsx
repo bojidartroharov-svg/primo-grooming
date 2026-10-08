@@ -51,7 +51,7 @@ function Home() {
   const onSelect = useCallback((id: string) => setSelected(id), []);
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="min-h-dvh pb-8">
       <header className="z-20 border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
           <div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Scissors className="size-5" /></div>
@@ -66,14 +66,16 @@ function Home() {
         </div>
       </header>
 
-      <div className="relative flex-1">
+      <div className="mx-auto max-w-xl space-y-4 px-4 pt-4">
+        <div className="relative z-0 h-[450px] w-full overflow-hidden rounded-xl border border-border bg-card">
         {mounted && (
           <Suspense fallback={null}>
             <ShopMap shops={shops} selectedId={current?.id} user={user} onSelect={onSelect} />
           </Suspense>
         )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] p-4">
-          <div className="pointer-events-auto mx-auto max-w-xl rounded-3xl border border-border bg-card/95 p-5 shadow-2xl backdrop-blur-xl">
+        </div>
+        <div>
+          <div className="rounded-3xl border border-border bg-card/95 p-5 shadow-2xl backdrop-blur-xl">
             {error && <p className="text-destructive">{(error as Error).message}</p>}
             {!error && tenants && shops.length === 0 && (
               <p className="text-sm text-muted-foreground">Няма бръснарници с координати. Добавете latitude и longitude в таблицата tenants.</p>

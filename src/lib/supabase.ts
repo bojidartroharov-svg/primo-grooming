@@ -9,7 +9,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false },
 });
 
-export type Tenant = { id: string; name: string; slug: string; phone: string | null; city: string | null; address?: string | null; latitude?: number | null; longitude?: number | null };
+export type Tenant = { id: string; name: string; slug: string; phone: string | null; city: string | null; address?: string | null; latitude?: number | null; longitude?: number | null;
+  opening_time?: string | null; closing_time?: string | null; working_days?: number[] | null; slot_interval_minutes?: number | null };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
 export type Staff = { id: string | number; name: string };
 export type Appointment = {
@@ -62,12 +63,12 @@ export function todayStr() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function fetchAppointments(date: string, staffId: string) {
+export function fetchAppointments(date: string, staffId: string, tenantId: string) {
   const { start, end } = dayRange(date);
   let q = supabase
     .from("appointments")
     .select("id,start_time,client_name,client_phone,status,staff_id,services(name,price_bgn),staff(name)")
-    .eq("tenant_id", TENANT_ID)
+    .eq("tenant_id", tenantId)
     .gte("start_time", start)
     .lt("start_time", end)
     .order("start_time");
@@ -76,3 +77,27 @@ export function fetchAppointments(date: string, staffId: string) {
 }
 
 export const formatBGN = (n: number) => `${Number(n).toFixed(2)} лв.`;
+
+export async function fetchBusy(tenantId: string, staffId: string, date: string) {
+  const { start, end } = dayRange(date);
+  const rows = await unwrap<{ start_time: string; services: { duration_minutes: number } | null }[]>(
+    supabase
+      .from("appointments")
+      .select("start_time,services(duration_minutes)")
+      .eq("tenant_id", tenantId)
+      .eq("staff_id", staffId)
+      .neq("status", "canceled")
+      .gte("start_time", start)
+      .lt("start_time", end) as never,
+  );
+  return rows.map((r) => {
+    const d = new Date(r.start_time);
+    const s = d.getHours() * 60 + d.getMinutes();
+    return { start: s, end: s + (r.services?.duration_minutes ?? 30) };
+  });
+}
+
+const ADMIN_KEY = "admin_tenant_id";
+export const getAdminTenant = () => (typeof window === "undefined" ? null : sessionStorage.getItem(ADMIN_KEY));
+export const setAdminTenant = (id: string | null) =>
+  id ? sessionStorage.setItem(ADMIN_KEY, id) : sessionStorage.removeItem(ADMIN_KEY);
