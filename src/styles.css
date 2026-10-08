@@ -135,3 +135,11 @@
   .map-pin[data-active="true"] { @apply scale-125 bg-primary text-primary-foreground; }
   .leaflet-container { @apply font-sans; }
 }
+
+@layer components {
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { @apply bg-card text-card-foreground; }
+  .map-popup { @apply flex flex-col gap-1 font-sans; }
+  .map-popup strong { @apply font-display text-sm; }
+  .map-popup-rating { @apply font-bold text-primary; }
+  .map-popup a { @apply font-semibold text-primary; }
+}

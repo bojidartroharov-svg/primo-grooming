@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutDashboard, MapPin, Navigation, Scissors } from "lucide-react";
+import { LayoutDashboard, MapPin, Navigation, Scissors, Search } from "lucide-react";
 import { distanceMeters, fetchTenants, formatDistance } from "@/lib/supabase";
+import { Rating } from "@/components/Rating";
 
 const ShopMap = lazy(() => import("@/components/ShopMap"));
 
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Намери бръснарница близо до теб" },
-      { name: "description", content: "Карта на бръснарниците наоколо — виж най-близката и запиши час онлайн." },
+      { name: "description", content: "Карта и търсене на бръснарници — виж оценки, най-близката и запиши час онлайн." },
       { property: "og:title", content: "Намери бръснарница близо до теб" },
       { property: "og:description", content: "Виж най-близката бръснарница и запиши час онлайн." },
       { property: "og:type", content: "website" },
@@ -26,6 +27,7 @@ function Home() {
   const [user, setUser] = useState<[number, number] | null>(null);
   const [geo, setGeo] = useState<"pending" | "ok" | "denied">("pending");
   const [selected, setSelected] = useState<string>();
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -37,7 +39,7 @@ function Home() {
     );
   }, []);
 
-  const shops = useMemo(
+  const all = useMemo(
     () =>
       (tenants ?? [])
         .filter((t) => t.latitude != null && t.longitude != null)
@@ -46,8 +48,15 @@ function Home() {
         .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0)),
     [tenants, user],
   );
-  const nearestId = user ? shops[0]?.id : undefined;
+  const shops = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    if (!term) return all;
+    return all.filter((s) => s.name.toLowerCase().includes(term) || (s.city ?? "").toLowerCase().includes(term));
+  }, [all, q]);
+
+  const nearestId = user ? all[0]?.id : undefined;
   const current = shops.find((s) => s.id === selected) ?? shops[0];
+  const others = shops.filter((s) => s.id !== current?.id);
   const onSelect = useCallback((id: string) => setSelected(id), []);
 
   return (
@@ -67,33 +76,53 @@ function Home() {
       </header>
 
       <div className="mx-auto max-w-xl space-y-4 px-4 pt-4">
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+          <input className="field !h-14 !pl-12 text-lg" type="search" placeholder="Търси по име или град…"
+            value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
+        </label>
+
         <div className="relative z-0 h-[450px] w-full overflow-hidden rounded-xl border border-border bg-card">
-        {mounted && (
-          <Suspense fallback={null}>
-            <ShopMap shops={shops} selectedId={current?.id} user={user} onSelect={onSelect} />
-          </Suspense>
+          {mounted && (
+            <Suspense fallback={null}>
+              <ShopMap shops={shops} selectedId={current?.id} user={user} onSelect={onSelect} />
+            </Suspense>
+          )}
+        </div>
+
+        {error && <p className="text-destructive">{(error as Error).message}</p>}
+        {!error && tenants && shops.length === 0 && (
+          <p className="rounded-2xl bg-card p-5 text-center text-sm text-muted-foreground">
+            {q ? `Няма резултати за „${q}“.` : "Няма бръснарници с координати."}
+          </p>
         )}
-        </div>
-        <div>
-          <div className="rounded-3xl border border-border bg-card/95 p-5 shadow-2xl backdrop-blur-xl">
-            {error && <p className="text-destructive">{(error as Error).message}</p>}
-            {!error && tenants && shops.length === 0 && (
-              <p className="text-sm text-muted-foreground">Няма бръснарници с координати. Добавете latitude и longitude в таблицата tenants.</p>
-            )}
-            {current && (
-              <>
-                {current.id === nearestId && <p className="eyebrow !text-primary">Най-близо до теб</p>}
-                <h2 className="mt-1 font-display text-xl font-bold">{current.name}</h2>
-                <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
-                  <MapPin className="mt-0.5 size-4 shrink-0" />{current.address ?? current.city}
-                </p>
-                {current.distance != null && <p className="mt-2 font-semibold text-primary">{formatDistance(current.distance)}</p>}
-                {geo === "denied" && <p className="mt-2 text-xs text-muted-foreground">Разреши достъп до местоположението, за да видиш разстоянието.</p>}
-                <Link to="/book/$slug" params={{ slug: current.slug }} className="btn-primary mt-4 w-full">Запиши час</Link>
-              </>
-            )}
+
+        {current && (
+          <div className="rounded-3xl border-2 border-primary/60 bg-card p-5 shadow-2xl">
+            {current.id === nearestId && <p className="eyebrow !text-primary">Най-близо до теб</p>}
+            <h2 className="mt-1 font-display text-xl font-bold">{current.name}</h2>
+            <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="mt-0.5 size-4 shrink-0" />{current.address ?? current.city}
+            </p>
+            {current.distance != null && <p className="mt-2 font-semibold text-primary">{formatDistance(current.distance)}</p>}
+            <Rating rating={current.rating} url={current.google_reviews_url} />
+            {geo === "denied" && <p className="mt-2 text-xs text-muted-foreground">Разреши достъп до местоположението, за да видиш разстоянието.</p>}
+            <Link to="/book/$slug" params={{ slug: current.slug }} className="btn-primary mt-4 w-full">Запиши час</Link>
           </div>
-        </div>
+        )}
+
+        {others.map((s) => (
+          <div key={s.id} className="rounded-2xl border border-border bg-card p-4">
+            <button className="w-full text-left" onClick={() => setSelected(s.id)}>
+              <h3 className="font-display font-bold">{s.name}</h3>
+              <p className="text-sm text-muted-foreground">
+                {s.address ?? s.city}{s.distance != null && ` · ${formatDistance(s.distance)}`}
+              </p>
+            </button>
+            <Rating rating={s.rating} url={s.google_reviews_url} />
+            <Link to="/book/$slug" params={{ slug: s.slug }} className="mt-3 inline-flex text-sm font-semibold text-primary">Запиши час →</Link>
+          </div>
+        ))}
       </div>
     </div>
   );

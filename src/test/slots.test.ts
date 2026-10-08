@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildSlots, isWorkingDay } from "@/lib/slots";
+import { buildSlots, isWorkingDay, dayScheduleFor, DEFAULT_WEEK } from "@/lib/slots";
 
 describe("time slots", () => {
   it("generates slots between opening and closing time", () => {
@@ -24,4 +24,14 @@ describe("time slots", () => {
     expect(isWorkingDay("2026-10-11", [1, 2, 3, 4, 5, 6])).toBe(false);
     expect(isWorkingDay("2026-10-12", [1, 2, 3, 4, 5, 6])).toBe(true);
   });
+});
+
+describe("per-day schedule", () => {
+  const week = { ...DEFAULT_WEEK, "6": { active: true, open_time: "10:00", close_time: "16:00" } };
+  it("saturday uses its own hours", () => {
+    const d = dayScheduleFor("2026-10-10", week);
+    expect(d.open_time).toBe("10:00");
+    expect(d.close_time).toBe("16:00");
+  });
+  it("sunday closed by default", () => expect(dayScheduleFor("2026-10-11", week).active).toBe(false));
 });

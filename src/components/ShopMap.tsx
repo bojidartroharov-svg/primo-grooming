@@ -18,6 +18,18 @@ const pin = (active: boolean) =>
     iconAnchor: [20, 40],
   });
 
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function popupHtml(s: Tenant) {
+  const r = s.rating != null ? Number(s.rating) : null;
+  const stars = r != null ? "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r)) : "";
+  const url = s.google_reviews_url && /^https?:\/\//.test(s.google_reviews_url) ? s.google_reviews_url : null;
+  return `<div class="map-popup"><strong>${esc(s.name)}</strong>${
+    r != null ? `<div class="map-popup-rating">${stars} ${r.toFixed(1)}</div>` : ""
+  }${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Google Отзиви ↗</a>` : ""}</div>`;
+}
+
 export default function ShopMap({ shops, selectedId, user, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -40,6 +52,7 @@ export default function ShopMap({ shops, selectedId, user, onSelect }: Props) {
     g.clearLayers();
     shops.forEach((s) => {
       L.marker([s.latitude!, s.longitude!], { icon: pin(s.id === selectedId) })
+        .bindPopup(popupHtml(s))
         .on("click", () => onSelect(s.id))
         .addTo(g);
     });
