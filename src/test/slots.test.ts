@@ -1,0 +1,27 @@
+import { describe, it, expect } from "vitest";
+import { buildSlots, isWorkingDay } from "@/lib/slots";
+
+describe("time slots", () => {
+  it("generates slots between opening and closing time", () => {
+    const s = buildSlots({ open: "09:00", close: "19:00", interval: 30, duration: 30, busy: [] });
+    expect(s[0]?.time).toBe("09:00");
+    expect(s.at(-1)?.time).toBe("18:30");
+  });
+  it("blocks slots overlapping a booking, using service duration", () => {
+    // booking 10:00-10:45; a 30-min service at 09:30 ends 10:00 -> free; 10:30 overlaps
+    const s = buildSlots({ open: "09:00", close: "12:00", interval: 30, duration: 30, busy: [{ start: 600, end: 645 }] });
+    const get = (t: string) => s.find((x) => x.time === t)?.available;
+    expect(get("09:30")).toBe(true);
+    expect(get("10:00")).toBe(false);
+    expect(get("10:30")).toBe(false);
+    expect(get("11:00")).toBe(true);
+  });
+  it("a 45-min service cannot start where it would run into a booking", () => {
+    const s = buildSlots({ open: "09:00", close: "12:00", interval: 30, duration: 45, busy: [{ start: 600, end: 630 }] });
+    expect(s.find((x) => x.time === "09:30")?.available).toBe(false);
+  });
+  it("sunday is a day off with working days 1-6", () => {
+    expect(isWorkingDay("2026-10-11", [1, 2, 3, 4, 5, 6])).toBe(false);
+    expect(isWorkingDay("2026-10-12", [1, 2, 3, 4, 5, 6])).toBe(true);
+  });
+});

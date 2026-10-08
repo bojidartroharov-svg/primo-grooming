@@ -121,7 +121,7 @@
   .fab { @apply grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition active:scale-95; }
   .field { @apply h-12 w-full rounded-xl border border-input bg-card px-4 text-base text-foreground outline-none [color-scheme:dark] placeholder:text-muted-foreground focus:border-primary; }
   .choice { @apply flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 transition active:scale-[0.99] data-[active=true]:border-primary data-[active=true]:bg-primary/10; }
-  .slot { @apply h-11 rounded-xl border border-border bg-card text-sm font-semibold tabular-nums transition data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground; }
+  .slot { @apply h-11 rounded-xl border border-border bg-card text-sm font-semibold tabular-nums transition data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground disabled:cursor-not-allowed disabled:line-through disabled:opacity-30; }
   .btn-primary { @apply inline-flex h-14 items-center justify-center rounded-2xl bg-primary px-6 font-display text-sm font-bold uppercase tracking-wider text-primary-foreground transition active:scale-[0.98] disabled:opacity-40; }
   .btn-success { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-success/15 font-semibold text-success transition active:scale-95 disabled:opacity-50; }
   .btn-danger { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-destructive/15 font-semibold text-destructive transition active:scale-95 disabled:opacity-50; }
@@ -133,5 +133,5 @@
   .map-pin { @apply grid size-10 place-items-center rounded-full rounded-br-none border-2 border-background bg-secondary text-foreground shadow-lg rotate-45 transition; }
   .map-pin span { @apply -rotate-45 text-base; }
   .map-pin[data-active="true"] { @apply scale-125 bg-primary text-primary-foreground; }
-  .leaflet-container { @apply bg-background font-sans; }
+  .leaflet-container { @apply font-sans; }
 }
