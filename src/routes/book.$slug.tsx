@@ -31,8 +31,8 @@ function BookingPage() {
   const { slug } = Route.useParams();
   const tenant = useQuery({ queryKey: ["tenantSlug", slug], queryFn: () => fetchTenantBySlug(slug) });
   const tid = tenant.data?.id;
-  const services = useQuery({ queryKey: ["services", tid], queryFn: () => fetchServices(tid), enabled: !!tid });
-  const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => fetchStaff(tid), enabled: !!tid });
+  const services = useQuery({ queryKey: ["services", tid], queryFn: () => fetchServices(tid!), enabled: !!tid });
+  const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => fetchStaff(tid!), enabled: !!tid });
   const [serviceId, setServiceId] = useState<string>("");
   const [staffId, setStaffId] = useState<string>("");
   const [date, setDate] = useState(todayStr());

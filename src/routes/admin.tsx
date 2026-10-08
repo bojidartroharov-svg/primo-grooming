@@ -25,7 +25,7 @@ function AdminPage() {
   const qc = useQueryClient();
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
-  const staff = useQuery({ queryKey: ["staff"], queryFn: fetchStaff });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: () => fetchStaff() });
   const appts = useQuery({ queryKey: ["appts", date, staffId], queryFn: () => fetchAppointments(date, staffId) });
 
   const update = useMutation({
