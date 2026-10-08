@@ -1,134 +1,96 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { useState } from "react";
-import { Check, Clock } from "lucide-react";
-import { AppHeader } from "@/components/AppHeader";
-import { fetchServices, fetchStaff, formatBGN, supabase, TENANT_ID, todayStr } from "@/lib/supabase";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { LayoutDashboard, MapPin, Navigation, Scissors } from "lucide-react";
+import { distanceMeters, fetchTenants, formatDistance } from "@/lib/supabase";
+
+const ShopMap = lazy(() => import("@/components/ShopMap"));
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Запази час — Gentlemen's Barber Sofia" },
-      { name: "description", content: "Резервирай час за подстригване и бръснене в Gentlemen's Barber Sofia." },
-      { property: "og:title", content: "Запази час — Gentlemen's Barber Sofia" },
-      { property: "og:description", content: "Онлайн резервация за бръснарница в София." },
+      { title: "Намери бръснарница близо до теб" },
+      { name: "description", content: "Карта на бръснарниците наоколо — виж най-близката и запиши час онлайн." },
+      { property: "og:title", content: "Намери бръснарница близо до теб" },
+      { property: "og:description", content: "Виж най-близката бръснарница и запиши час онлайн." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: BookingPage,
+  component: Home,
 });
 
-const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
-const PHONE_ERR = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
+function Home() {
+  const { data: tenants, error } = useQuery({ queryKey: ["tenants"], queryFn: fetchTenants });
+  const [mounted, setMounted] = useState(false);
+  const [user, setUser] = useState<[number, number] | null>(null);
+  const [geo, setGeo] = useState<"pending" | "ok" | "denied">("pending");
+  const [selected, setSelected] = useState<string>();
 
-const SLOTS = Array.from({ length: 21 }, (_, i) => {
-  const m = 9 * 60 + i * 30;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-});
-
-function BookingPage() {
-  const services = useQuery({ queryKey: ["services"], queryFn: fetchServices });
-  const staff = useQuery({ queryKey: ["staff"], queryFn: fetchStaff });
-  const [serviceId, setServiceId] = useState<string>("");
-  const [staffId, setStaffId] = useState<string>("");
-  const [date, setDate] = useState(todayStr());
-  const [time, setTime] = useState("");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-
-  const book = useMutation({
-    mutationFn: async () => {
-      if (!PHONE_RE.test(phone.replace(/\s+/g, ""))) throw new Error(PHONE_ERR);
-      const { error } = await supabase.from("appointments").insert({
-        tenant_id: TENANT_ID,
-        service_id: serviceId,
-        staff_id: staffId,
-        client_name: name.trim(),
-        client_phone: phoneClean,
-        start_time: new Date(`${date}T${time}:00`).toISOString(),
-        status: "confirmed",
-      });
-      if (error) throw new Error(error.message);
-    },
-  });
-
-  const phoneClean = phone.replace(/\s+/g, "");
-  const phoneValid = PHONE_RE.test(phoneClean);
-  const [phoneTouched, setPhoneTouched] = useState(false);
-  const ready = phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
-
-  if (book.isSuccess)
-    return (
-      <div className="min-h-screen">
-        <AppHeader mode="client" />
-        <main className="mx-auto max-w-xl px-4 py-16 text-center">
-          <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Check className="size-8" />
-          </div>
-          <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
-          <p className="mt-2 text-muted-foreground">{date} в {time} ч. Очакваме те, {name}.</p>
-          <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
-        </main>
-      </div>
+  useEffect(() => {
+    setMounted(true);
+    if (!navigator.geolocation) return setGeo("denied");
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setUser([p.coords.latitude, p.coords.longitude]); setGeo("ok"); },
+      () => setGeo("denied"),
+      { enableHighAccuracy: true, timeout: 10000 },
     );
+  }, []);
+
+  const shops = useMemo(
+    () =>
+      (tenants ?? [])
+        .filter((t) => t.latitude != null && t.longitude != null)
+        .map((t) => ({ ...t, latitude: Number(t.latitude), longitude: Number(t.longitude),
+          distance: user ? distanceMeters(user, [Number(t.latitude), Number(t.longitude)]) : null }))
+        .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0)),
+    [tenants, user],
+  );
+  const nearestId = user ? shops[0]?.id : undefined;
+  const current = shops.find((s) => s.id === selected) ?? shops[0];
+  const onSelect = useCallback((id: string) => setSelected(id), []);
 
   return (
-    <div className="min-h-screen pb-32">
-      <AppHeader mode="client" />
-      <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
-        <section>
-          <h2 className="section-title">1. Услуга</h2>
-          {services.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
-          {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
-          <div className="space-y-2">
-            {services.data?.map((s) => (
-              <button key={s.id} onClick={() => setServiceId(String(s.id))} className="choice" data-active={serviceId === String(s.id)}>
-                <div className="flex-1 text-left">
-                  <p className="font-semibold">{s.name}</p>
-                  <p className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" />{s.duration_minutes} мин</p>
-                </div>
-                <span className="font-display font-bold text-primary">{formatBGN(s.price_bgn)}</span>
-              </button>
-            ))}
+    <div className="flex h-dvh flex-col">
+      <header className="z-20 border-b border-border bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+          <div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Scissors className="size-5" /></div>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">Бръснарници</p>
+            <p className="flex items-center gap-1 truncate font-display text-base font-bold">
+              <Navigation className="size-4 text-primary" />
+              {geo === "ok" ? "Около теб" : current?.city ?? "София"}
+            </p>
           </div>
-        </section>
+          <Link to="/admin" className="fab" aria-label="Админ табло"><LayoutDashboard className="size-5" /></Link>
+        </div>
+      </header>
 
-        <section>
-          <h2 className="section-title">2. Бръснар</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {staff.data?.map((b) => (
-              <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice flex-col !items-start" data-active={staffId === String(b.id)}>
-                <span className="grid size-10 place-items-center rounded-full bg-secondary font-display font-bold">{b.name.charAt(0)}</span>
-                <span className="font-semibold">{b.name}</span>
-              </button>
-            ))}
+      <div className="relative flex-1">
+        {mounted && (
+          <Suspense fallback={null}>
+            <ShopMap shops={shops} selectedId={current?.id} user={user} onSelect={onSelect} />
+          </Suspense>
+        )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] p-4">
+          <div className="pointer-events-auto mx-auto max-w-xl rounded-3xl border border-border bg-card/95 p-5 shadow-2xl backdrop-blur-xl">
+            {error && <p className="text-destructive">{(error as Error).message}</p>}
+            {!error && tenants && shops.length === 0 && (
+              <p className="text-sm text-muted-foreground">Няма бръснарници с координати. Добавете latitude и longitude в таблицата tenants.</p>
+            )}
+            {current && (
+              <>
+                {current.id === nearestId && <p className="eyebrow !text-primary">Най-близо до теб</p>}
+                <h2 className="mt-1 font-display text-xl font-bold">{current.name}</h2>
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                  <MapPin className="mt-0.5 size-4 shrink-0" />{current.address ?? current.city}
+                </p>
+                {current.distance != null && <p className="mt-2 font-semibold text-primary">{formatDistance(current.distance)}</p>}
+                {geo === "denied" && <p className="mt-2 text-xs text-muted-foreground">Разреши достъп до местоположението, за да видиш разстоянието.</p>}
+                <Link to="/book/$slug" params={{ slug: current.slug }} className="btn-primary mt-4 w-full">Запиши час</Link>
+              </>
+            )}
           </div>
-        </section>
-
-        <section>
-          <h2 className="section-title">3. Дата и час</h2>
-          <input type="date" className="field" value={date} min={todayStr()} onChange={(e) => setDate(e.target.value)} />
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {SLOTS.map((t) => (
-              <button key={t} onClick={() => setTime(t)} className="slot" data-active={time === t}>{t}</button>
-            ))}
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="section-title">4. Твоите данни</h2>
-          <input className="field" placeholder="Име" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
-          {(phoneTouched || phone.length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
-          {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
-        </section>
-      </main>
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur-xl">
-        <div className="mx-auto max-w-xl">
-          <button className="btn-primary w-full" disabled={!ready || book.isPending} onClick={() => book.mutate()}>
-            {book.isPending ? "Запазване…" : "Запази час"}
-          </button>
         </div>
       </div>
     </div>
