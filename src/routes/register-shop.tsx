@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Check, Loader2, Store } from "lucide-react";
 import { clean, isBot } from "@/lib/antispam";
+import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { toast } from "sonner";
 import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
 
@@ -22,6 +23,10 @@ export const Route = createFileRoute("/register-shop")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { plan?: PlanId | undefined; billing?: "monthly" | "yearly" | undefined } => ({
+    plan: isPlanId(s["plan"]) ? s["plan"] : undefined,
+    billing: s["billing"] === "yearly" ? "yearly" : s["billing"] === "monthly" ? "monthly" : undefined,
+  }),
   component: RegisterPage,
 });
 
@@ -33,6 +38,9 @@ function RegisterPage() {
   const [f, setF] = useState<RegisterInput>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hp, setHp] = useState("");
+  const search = Route.useSearch();
+  const [plan, setPlan] = useState<PlanId>(search.plan ?? "pro");
+  const [billing, setBilling] = useState<"monthly" | "yearly">(search.billing ?? "monthly");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const set = (k: keyof RegisterInput) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -66,10 +74,13 @@ function RegisterPage() {
         }
         if (!auth.session) {
           localStorage.setItem(PENDING_SHOP_KEY, JSON.stringify(payload));
+          localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ p_plan: plan, p_billing: billing }));
           return "confirm";
         }
         const { error } = await supabase.rpc("register_shop", payload);
         if (error) throw error;
+        const { error: planErr } = await supabase.rpc("set_my_plan", { p_plan: plan, p_billing: billing });
+        if (planErr) console.error("Plan save error:", planErr);
         return "done";
       } catch (err) {
         console.error("Registration error:", err);
@@ -103,7 +114,7 @@ function RegisterPage() {
               Изпратихме ви имейл на <b className="text-foreground">{f.email}</b>. Потвърдете адреса и влезте — салонът ще бъде създаден автоматично.
             </p>
           ) : (
-            <p className="mt-3 text-sm text-muted-foreground">Салонът чака одобрение от администратор. Ще може да приема резервации веднага след това.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Салонът чака одобрение и плащане на абонамента. Ще се появи на картата, след като абонаментът е активен.</p>
           )}
           <Link to="/admin/login" className="btn-primary mt-6 w-full">Към входа за салони</Link>
         </div>
@@ -119,6 +130,23 @@ function RegisterPage() {
         </div>
       </header>
       <form onSubmit={submit} noValidate className="mx-auto max-w-xl space-y-6 px-4 py-6">
+        <section className="space-y-3">
+          <h2 className="section-title">План *</h2>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1 text-sm">
+            <button type="button" className="slot !h-9 !border-0" data-active={billing === "monthly"} onClick={() => setBilling("monthly")}>Месечно</button>
+            <button type="button" className="slot !h-9 !border-0" data-active={billing === "yearly"} onClick={() => setBilling("yearly")}>Годишно (2 м. безплатно)</button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {PLANS.map((p) => (
+              <button type="button" key={p.id} className="choice !block text-left" data-active={plan === p.id} onClick={() => setPlan(p.id)}>
+                <span className="block font-display font-bold">{p.name}{p.popular && <span className="ml-1 text-xs text-primary">★</span>}</span>
+                <span className="block text-sm text-muted-foreground">{formatEUR(billing === "yearly" ? yearlyPrice(p.monthly) : p.monthly)} / {billing === "yearly" ? "год." : "мес."}</span>
+              </button>
+            ))}
+          </div>
+          <Link to="/pricing" className="text-xs font-semibold text-primary">Сравни плановете →</Link>
+        </section>
+
         <section className="space-y-3">
           <h2 className="section-title flex items-center gap-2"><Store className="size-4" />Салон</h2>
           <label className="block space-y-1"><span className="eyebrow">Име на салона *</span>

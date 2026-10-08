@@ -11,7 +11,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 export type Tenant = { id: string; name: string; slug: string; phone: string | null; city: string | null; address?: string | null; latitude?: number | null; longitude?: number | null;
   opening_time?: string | null; closing_time?: string | null; working_days?: number[] | null; slot_interval_minutes?: number | null;
-  daily_schedule?: import("./slots").WeekSchedule | null; status?: string | null; owner_id?: string | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null };
+  daily_schedule?: import("./slots").WeekSchedule | null; status?: string | null; owner_id?: string | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null;
+  plan_type?: string | null; billing_period?: string | null; subscription_status?: string | null };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
 export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null };
 export type Appointment = {
@@ -35,7 +36,7 @@ export const fetchTenant = (id: string = TENANT_ID) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("id", id).single());
 export const fetchTenantBySlug = (slug: string) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("slug", slug).single());
-export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").order("name"));
+export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").eq("subscription_status", "active").order("name"));
 export const fetchServices = (tenantId: string = TENANT_ID) =>
   unwrap<Service[]>(supabase.from("services").select("*").eq("tenant_id", tenantId).order("name"));
 export const fetchStaff = (tenantId: string = TENANT_ID) =>
@@ -113,6 +114,8 @@ export async function finishPendingRegistration() {
   const { error } = await supabase.rpc("register_shop", JSON.parse(raw));
   if (error) { console.error("Pending registration error:", error); return false; }
   localStorage.removeItem(PENDING_SHOP_KEY);
+  const plan = localStorage.getItem("pending_shop_plan");
+  if (plan) { await supabase.rpc("set_my_plan", JSON.parse(plan)); localStorage.removeItem("pending_shop_plan"); }
   return true;
 }
 
