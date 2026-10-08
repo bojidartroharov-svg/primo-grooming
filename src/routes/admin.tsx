@@ -19,7 +19,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-const STATUS: Record<string, string> = { confirmed: "Потвърден", completed: "Завършен", canceled: "Отказан" };
+const STATUS: Record<string, string> = { confirmed: "Потвърдена", completed: "Завършена", canceled: "Отказана" };
 
 function AdminPage() {
   const qc = useQueryClient();
@@ -77,10 +77,10 @@ function AdminPage() {
               {a.status === "confirmed" && (
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "completed" })}>
-                    <Check className="size-4" />Завършен
+                    <Check className="size-4" />Завършена
                   </button>
                   <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "canceled" })}>
-                    <X className="size-4" />Отказан
+                    <X className="size-4" />Отказана
                   </button>
                 </div>
               )}

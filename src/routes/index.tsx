@@ -19,6 +19,9 @@ export const Route = createFileRoute("/")({
   component: BookingPage,
 });
 
+const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
+const PHONE_ERR = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
+
 const SLOTS = Array.from({ length: 21 }, (_, i) => {
   const m = 9 * 60 + i * 30;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -36,12 +39,13 @@ function BookingPage() {
 
   const book = useMutation({
     mutationFn: async () => {
+      if (!PHONE_RE.test(phone.replace(/\s+/g, ""))) throw new Error(PHONE_ERR);
       const { error } = await supabase.from("appointments").insert({
         tenant_id: TENANT_ID,
         service_id: serviceId,
         staff_id: staffId,
         client_name: name.trim(),
-        client_phone: phone.trim(),
+        client_phone: phoneClean,
         start_time: new Date(`${date}T${time}:00`).toISOString(),
         status: "confirmed",
       });
@@ -49,7 +53,10 @@ function BookingPage() {
     },
   });
 
-  const ready = serviceId && staffId && date && time && name.trim() && phone.trim();
+  const phoneClean = phone.replace(/\s+/g, "");
+  const phoneValid = PHONE_RE.test(phoneClean);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const ready = phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
   if (book.isSuccess)
     return (
@@ -112,7 +119,8 @@ function BookingPage() {
         <section className="space-y-3">
           <h2 className="section-title">4. Твоите данни</h2>
           <input className="field" placeholder="Име" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="field" type="tel" placeholder="Телефон" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
+          {(phoneTouched || phone.length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
           {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
         </section>
       </main>
