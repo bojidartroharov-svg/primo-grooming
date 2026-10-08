@@ -157,3 +157,5 @@
 }
 @layer components { .map-tip-new { @apply w-fit rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-muted-foreground; } }
 @layer components { .map-tip-phone { @apply text-xs font-semibold text-primary; } }
+
+.hp-field { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
