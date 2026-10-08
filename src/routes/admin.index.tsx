@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Clock, LogOut, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
+import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import type { Staff } from "@/lib/supabase";
 import {
@@ -206,6 +207,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
   const [rating, setRating] = useState("");
   const [imgOk, setImgOk] = useState(true);
   const [phone, setPhone] = useState("");
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     const t = tenant.data;
@@ -242,9 +244,8 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона</span>
         <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} maxLength={16}
           onChange={(e) => setPhone(e.target.value)} /></label>
-      <label className="block space-y-1"><span className="eyebrow">Снимка от Google Business (по избор)</span>
-        <input className="field" type="url" placeholder="https://…" value={image} maxLength={1000}
-          onChange={(e) => { setImage(e.target.value); setImgOk(true); }} /></label>
+      <ImageInput label="Снимка на салона (по избор)" folder={`shops/${tenantId}`} value={image}
+        onBusy={setUploading} onChange={(url) => { setImage(url); setImgOk(true); }} />
       <label className="block space-y-1"><span className="eyebrow">Линк към Google отзиви (по избор / незадължително)</span>
         <input className="field" type="url" placeholder="https://g.page/r/…/review" value={reviews} maxLength={1000}
           onChange={(e) => setReviews(e.target.value)} /></label>
@@ -253,7 +254,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
           onChange={(e) => setRating(e.target.value)} /></label>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
-      <button className="btn-primary w-full" disabled={save.isPending} onClick={() => save.mutate()}>
+      <button className="btn-primary w-full" disabled={save.isPending || uploading} onClick={() => save.mutate()}>
         {save.isPending ? "Запазване…" : "Запази"}
       </button>
     </section>
@@ -267,6 +268,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const [form, setForm] = useState<StaffForm | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const save = useMutation({
     mutationFn: async (f: StaffForm) => {
@@ -306,19 +308,17 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       {form && (
         <div className="space-y-3 rounded-2xl border-2 border-primary/50 bg-card p-5">
           <p className="font-semibold">{form.id == null ? "Нов бръснар" : "Редакция"}</p>
-          <div className="flex justify-center"><StaffAvatar name={form.name || "?"} url={form.avatar} size="size-20" key={form.avatar} /></div>
           <label className="block space-y-1"><span className="eyebrow">Име на бръснаря *</span>
             <input className="field" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className="block space-y-1"><span className="eyebrow">Описание / Характеристика (по избор)</span>
             <textarea className="field !h-24 py-2" value={form.bio} maxLength={500} placeholder="10 години опит, класически бръснения…"
               onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
-          <label className="block space-y-1"><span className="eyebrow">Снимка / Аватар URL (по избор)</span>
-            <input className="field" type="url" placeholder="https://…" value={form.avatar} maxLength={1000}
-              onChange={(e) => setForm({ ...form, avatar: e.target.value })} /></label>
+          <ImageInput label="Снимка / Аватар (по избор)" folder={`staff/${tenantId}`} round value={form.avatar}
+            onBusy={setUploading} onChange={(url) => setForm((f) => (f ? { ...f, avatar: url } : f))} />
           {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button className="slot" onClick={() => setForm(null)}>Отказ</button>
-            <button className="btn-primary" disabled={save.isPending} onClick={() => save.mutate(form)}>{save.isPending ? "Запазване…" : "Запази"}</button>
+            <button className="btn-primary" disabled={save.isPending || uploading} onClick={() => save.mutate(form)}>{save.isPending ? "Запазване…" : "Запази"}</button>
           </div>
         </div>
       )}
