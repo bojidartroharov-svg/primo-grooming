@@ -6,12 +6,12 @@ export const TENANT_ID = "146862d5-6af1-49a2-bee8-524fd5a02e84";
 export const TENANT_SLUG = "gentlemen";
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: false },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
 export type Tenant = { id: string; name: string; slug: string; phone: string | null; city: string | null; address?: string | null; latitude?: number | null; longitude?: number | null;
   opening_time?: string | null; closing_time?: string | null; working_days?: number[] | null; slot_interval_minutes?: number | null;
-  daily_schedule?: import("./slots").WeekSchedule | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null };
+  daily_schedule?: import("./slots").WeekSchedule | null; status?: string | null; owner_id?: string | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
 export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null };
 export type Appointment = {
@@ -35,7 +35,7 @@ export const fetchTenant = (id: string = TENANT_ID) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("id", id).single());
 export const fetchTenantBySlug = (slug: string) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("slug", slug).single());
-export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").order("name"));
+export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").order("name"));
 export const fetchServices = (tenantId: string = TENANT_ID) =>
   unwrap<Service[]>(supabase.from("services").select("*").eq("tenant_id", tenantId).order("name"));
 export const fetchStaff = (tenantId: string = TENANT_ID) =>
@@ -81,24 +81,41 @@ export const formatBGN = (n: number) => `${Number(n).toFixed(2)} лв.`;
 
 export async function fetchBusy(tenantId: string, staffId: string, date: string) {
   const { start, end } = dayRange(date);
-  const rows = await unwrap<{ start_time: string; services: { duration_minutes: number } | null }[]>(
-    supabase
-      .from("appointments")
-      .select("start_time,services(duration_minutes)")
-      .eq("tenant_id", tenantId)
-      .eq("staff_id", staffId)
-      .neq("status", "canceled")
-      .gte("start_time", start)
-      .lt("start_time", end) as never,
+  const rows = await unwrap<{ start_time: string; duration_minutes: number | null }[]>(
+    supabase.rpc("get_busy", { p_tenant: tenantId, p_staff: staffId, p_from: start, p_to: end }) as never,
   );
   return rows.map((r) => {
     const d = new Date(r.start_time);
     const s = d.getHours() * 60 + d.getMinutes();
-    return { start: s, end: s + (r.services?.duration_minutes ?? 30) };
+    return { start: s, end: s + (r.duration_minutes ?? 30) };
   });
 }
 
-const ADMIN_KEY = "admin_tenant_id";
-export const getAdminTenant = () => (typeof window === "undefined" ? null : sessionStorage.getItem(ADMIN_KEY));
-export const setAdminTenant = (id: string | null) =>
-  id ? sessionStorage.setItem(ADMIN_KEY, id) : sessionStorage.removeItem(ADMIN_KEY);
+/* ---------- Owner accounts ---------- */
+export const PENDING_SHOP_KEY = "pending_shop_registration";
+
+export async function fetchMyTenant(userId: string) {
+  const { data, error } = await supabase.from("tenants").select("*").eq("owner_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as Tenant | null;
+}
+
+export async function isSuperAdmin() {
+  const { data, error } = await supabase.rpc("is_super_admin");
+  return !error && data === true;
+}
+
+/** Creates the shop saved during sign-up (when email confirmation delayed the session). */
+export async function finishPendingRegistration() {
+  if (typeof window === "undefined") return false;
+  const raw = localStorage.getItem(PENDING_SHOP_KEY);
+  if (!raw) return false;
+  const { error } = await supabase.rpc("register_shop", JSON.parse(raw));
+  if (error) { console.error("Pending registration error:", error); return false; }
+  localStorage.removeItem(PENDING_SHOP_KEY);
+  return true;
+}
+
+export async function signOutOwner() {
+  await supabase.auth.signOut();
+}

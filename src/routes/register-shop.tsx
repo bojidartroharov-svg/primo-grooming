@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Check, Store } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabase";
+import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
 
 const REG_ERR = "Грешка при регистрация. Моля, проверете въведените данни или опитайте отново.";
 import { REGISTER_SCHEDULE, slugify, validateRegister, type RegisterInput } from "@/lib/register";
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/register-shop")({
   component: RegisterPage,
 });
 
-const EMPTY: RegisterInput = { name: "", city: "", address: "", lat: "", lng: "", image: "", reviews: "", rating: "", pin: "", phone: "" };
+const EMPTY: RegisterInput = { name: "", city: "", address: "", lat: "", lng: "", image: "", reviews: "", rating: "", phone: "", email: "", password: "" };
 const OPT = <span className="normal-case tracking-normal text-muted-foreground/70"> (по избор / незадължително)</span>;
 
 function RegisterPage() {
@@ -36,10 +36,10 @@ function RegisterPage() {
   const set = (k: keyof RegisterInput) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const reg = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<"done" | "confirm"> => {
       try {
         const blank = (v: string) => (v.trim() === "" ? null : v.trim());
-        const { data, error } = await supabase.rpc("register_shop", {
+        const payload = {
           p_name: f.name.trim(),
           p_slug: slugify(f.name),
           p_city: f.city.trim(),
@@ -49,23 +49,33 @@ function RegisterPage() {
           p_image_url: blank(f.image),
           p_google_reviews_url: blank(f.reviews),
           p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
-          p_pin: f.pin.trim(),
           p_phone: f.phone.replace(/\s+/g, ""),
           p_daily_schedule: REGISTER_SCHEDULE,
+        };
+        const { data: auth, error: authErr } = await supabase.auth.signUp({
+          email: f.email.trim(),
+          password: f.password,
+          options: { emailRedirectTo: `${window.location.origin}/admin/login` },
         });
+        if (authErr) {
+          if (/registered|exists/i.test(authErr.message)) throw new Error("Този имейл вече е регистриран. Влезте от страницата за вход.");
+          throw authErr;
+        }
+        if (!auth.session) {
+          localStorage.setItem(PENDING_SHOP_KEY, JSON.stringify(payload));
+          return "confirm";
+        }
+        const { error } = await supabase.rpc("register_shop", payload);
         if (error) throw error;
-        if (!data) throw new Error("No tenant id returned");
-        return data as string;
+        return "done";
       } catch (err) {
         console.error("Registration error:", err);
-        throw new Error(REG_ERR);
+        const msg = (err as Error).message;
+        throw new Error(msg.startsWith("Този имейл") ? msg : REG_ERR);
       }
     },
-    onSuccess: () => {
-      toast.success("Салонът е регистриран успешно!");
-      qc.invalidateQueries({ queryKey: ["tenants"] });
-    },
-    onError: () => toast.error(REG_ERR),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenants"] }),
+    onError: (e) => toast.error((e as Error).message),
   });
 
   const submit = (e: React.FormEvent) => {
@@ -83,12 +93,16 @@ function RegisterPage() {
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6">
         <div className="rounded-3xl border-2 border-primary/60 bg-card p-6 text-center">
           <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-8" /></div>
-          <h1 className="mt-5 font-display text-xl font-bold">Салонът е регистриран успешно!</h1>
+          <h1 className="mt-5 font-display text-xl font-bold">Заявката е изпратена!</h1>
           <p className="mt-3 text-lg font-semibold">{f.name}</p>
-          <p className="mt-3 eyebrow">Tenant ID</p>
-          <code className="mt-1 block break-all rounded-xl bg-muted p-3 text-sm">{reg.data}</code>
-          <p className="mt-3 text-sm text-muted-foreground">Влез с ПИН кода, който избра.</p>
-          <Link to="/admin/login" className="btn-primary mt-6 w-full">Към Администраторския панел</Link>
+          {reg.data === "confirm" ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Изпратихме ви имейл на <b className="text-foreground">{f.email}</b>. Потвърдете адреса и влезте — салонът ще бъде създаден автоматично.
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">Салонът чака одобрение от администратор. Ще може да приема резервации веднага след това.</p>
+          )}
+          <Link to="/admin/login" className="btn-primary mt-6 w-full">Към входа за салони</Link>
         </div>
       </main>
     );
@@ -143,9 +157,11 @@ function RegisterPage() {
 
         <section className="space-y-3">
           <h2 className="section-title">Достъп</h2>
-          <label className="block space-y-1"><span className="eyebrow">ПИН код за админ достъп *</span>
-            <input className="field tracking-[0.4em]" type="password" inputMode="numeric" autoComplete="new-password" placeholder="4–8 цифри"
-              value={f.pin} maxLength={8} onChange={set("pin")} /><Err k="pin" /></label>
+          <p className="text-sm text-muted-foreground">С тези данни ще влизате в панела. Салонът се показва на картата след одобрение.</p>
+          <label className="block space-y-1"><span className="eyebrow">Имейл *</span>
+            <input className="field" type="email" autoComplete="email" value={f.email} maxLength={255} onChange={set("email")} /><Err k="email" /></label>
+          <label className="block space-y-1"><span className="eyebrow">Парола *</span>
+            <input className="field" type="password" autoComplete="new-password" placeholder="поне 8 символа" value={f.password} maxLength={72} onChange={set("password")} /><Err k="password" /></label>
         </section>
 
         <p className="text-xs text-muted-foreground">Работно време по подразбиране: Пн–Сб 09:00–19:00, Нд почивен. Може да го промениш в панела.</p>

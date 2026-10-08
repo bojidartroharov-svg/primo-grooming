@@ -1,22 +1,24 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Clock, LogOut, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
+import { Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { DEFAULT_WEEK, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import type { Staff } from "@/lib/supabase";
+import { loadOwner, type Owner } from "@/lib/owner";
 import {
-  fetchAppointments, fetchStaff, fetchTenant, formatBGN, getAdminTenant, setAdminTenant, supabase, todayStr,
+  fetchAppointments, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
 } from "@/lib/supabase";
 
 export const Route = createFileRoute("/admin/")({
   ssr: false,
-  beforeLoad: () => {
-    const tenantId = getAdminTenant();
-    if (!tenantId) throw redirect({ to: "/admin/login" });
-    return { tenantId };
+  beforeLoad: async () => {
+    const owner = await loadOwner();
+    if (!owner) throw redirect({ to: "/admin/login" });
+    if (!owner.tenant && owner.superAdmin) throw redirect({ to: "/admin/approvals" });
+    return { owner };
   },
   head: () => ({
     meta: [
@@ -38,10 +40,48 @@ const DAYS = [
   { v: 5, l: "Пт" }, { v: 6, l: "Сб" }, { v: 0, l: "Нд" },
 ];
 
-function AdminPage() {
-  const { tenantId } = Route.useRouteContext();
+function useLogout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  return async () => {
+    await qc.cancelQueries();
+    qc.clear();
+    await signOutOwner();
+    navigate({ to: "/admin/login", replace: true });
+  };
+}
+
+function AdminPage() {
+  const { owner } = Route.useRouteContext();
+  if (owner.tenant?.status === "approved") return <Dashboard tenantId={owner.tenant.id} superAdmin={owner.superAdmin} />;
+  return <StatusScreen owner={owner} />;
+}
+
+function StatusScreen({ owner }: { owner: Owner }) {
+  const logout = useLogout();
+  const t = owner.tenant;
+  const title = !t ? "Няма салон към този профил" : t.status === "rejected" ? "Заявката е отказана" : "Салонът чака одобрение";
+  const text = !t
+    ? "Регистрирайте салон, за да получите достъп до панела."
+    : t.status === "rejected"
+      ? "Свържете се с нас, ако смятате, че това е грешка."
+      : "Ще можете да управлявате салона и да приемате резервации веднага след като администратор го одобри.";
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 text-center">
+      <div className="mx-auto grid size-16 place-items-center rounded-full bg-card text-primary"><Hourglass className="size-7" /></div>
+      <h1 className="mt-5 font-display text-xl font-bold">{title}</h1>
+      {t && <p className="mt-2 text-lg font-semibold">{t.name}</p>}
+      <p className="mt-3 text-sm text-muted-foreground">{text}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{owner.email}</p>
+      {!t && <Link to="/register-shop" className="btn-primary mt-6 w-full">Регистрирай салон</Link>}
+      <button className="slot mt-3 w-full gap-2" onClick={logout}><LogOut className="size-4" />Изход</button>
+    </main>
+  );
+}
+
+function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boolean }) {
+  const qc = useQueryClient();
+  const logout = useLogout();
   const [tab, setTab] = useState<"schedule" | "staff" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
@@ -59,16 +99,15 @@ function AdminPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["appts"] }),
   });
 
-  const logout = () => {
-    setAdminTenant(null);
-    qc.clear();
-    navigate({ to: "/admin/login", replace: true });
-  };
-
   return (
     <div className="min-h-screen pb-10">
       <AppHeader mode="admin" tenantId={tenantId} />
       <main className="mx-auto max-w-xl px-4 py-5">
+        {superAdmin && (
+          <Link to="/admin/approvals" className="mb-3 flex items-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-3 text-sm font-semibold text-primary">
+            <ShieldCheck className="size-4" />Одобрение на салони
+          </Link>
+        )}
         <div className="flex gap-2">
           <div className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
