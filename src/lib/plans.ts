@@ -25,6 +25,7 @@ export const PENDING_PLAN_KEY = "pending_shop_plan";
 /** Stripe Payment Links per plan + billing. Missing ones fall back to the pricing page. */
 export const PAYMENT_LINKS: Partial<Record<`${PlanId}_${"monthly" | "yearly"}`, string>> = {
   starter_monthly: "https://buy.stripe.com/test_6oU8wR9Qcaal6Pn175bjW00",
+  pro_monthly: "https://buy.stripe.com/test_fZueVfe6s1DPgpX031bjW01",
 };
 export function paymentLink(plan: unknown, billing: unknown, tenantId?: string, email?: string) {
   const base = PAYMENT_LINKS[`${planOf(plan).id}_${billing === "yearly" ? "yearly" : "monthly"}`];
