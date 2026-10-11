@@ -3,7 +3,7 @@ import { planFromAmount, verifyStripeSignature } from "@/lib/stripe-webhook";
 import { SUPABASE_URL } from "@/lib/supabase";
 
 async function patchTenant(filter: string, values: Record<string, unknown>) {
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
+  const key = process.env["SHOP_DB_SERVICE_KEY"]!;
   const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" };
   if (!key.startsWith("sb_")) headers["Authorization"] = `Bearer ${key}`;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/tenants?${filter}`, { method: "PATCH", headers, body: JSON.stringify(values) });
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
     handlers: {
       POST: async ({ request }) => {
         const secret = process.env["STRIPE_WEBHOOK_SECRET"];
-        if (!secret || !process.env["SUPABASE_SERVICE_ROLE_KEY"]) return new Response("Not configured", { status: 500 });
+        if (!secret || !process.env["SHOP_DB_SERVICE_KEY"]) return new Response("Not configured", { status: 500 });
         const body = await request.text();
         if (!(await verifyStripeSignature(body, request.headers.get("stripe-signature"), secret)))
           return new Response("Bad signature", { status: 400 });
