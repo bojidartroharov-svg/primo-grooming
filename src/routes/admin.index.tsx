@@ -1,4 +1,4 @@
-import { canAddStaff, formatEUR, planOf, yearlyPrice } from "@/lib/plans";
+import { canAddStaff, formatEUR, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
-import type { Appointment, Service, Staff } from "@/lib/supabase";
+import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
   fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
