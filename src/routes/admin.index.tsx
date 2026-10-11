@@ -1,4 +1,4 @@
-import { canAddStaff, formatEUR, paymentLink, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
+import { canAddStaff, formatEUR, staffOverLimit, paymentLink, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -478,12 +478,22 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
     setPlan(planOf(t.plan_type).id);
     setBilling(t.billing_period === "yearly" ? "yearly" : "monthly");
   }, [t?.plan_type, t?.billing_period]);
+  const staffQ = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
+  const activeStaff = (staffQ.data ?? []).filter((s) => s.active !== false);
+  const over = staffOverLimit(plan, activeStaff.length);
+  const [keep, setKeep] = useState<string[]>([]);
   const change = useMutation({
     mutationFn: async () => {
+      if (over > 0) {
+        if (keep.length !== planOf(plan).maxStaff) throw new Error(`Изберете точно ${planOf(plan).maxStaff} бръснар(я), които да останат.`);
+        const off = activeStaff.filter((s) => !keep.includes(String(s.id))).map((s) => s.id);
+        const { error: e1 } = await supabase.from("staff").update({ active: false }).in("id", off).eq("tenant_id", tenantId);
+        if (e1) throw new Error("Неуспешно изключване на бръснарите. Опитайте отново.");
+      }
       const { error } = await supabase.rpc("change_my_plan", { p_plan: plan, p_billing: billing });
       if (error) throw new Error("Неуспешна смяна на плана. Опитайте отново.");
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
+    onSuccess: () => { setKeep([]); qc.invalidateQueries({ queryKey: ["tenant"] }); qc.invalidateQueries({ queryKey: ["staff"] }); },
   });
   if (!t) return null;
   const current = planOf(t.plan_type);
@@ -506,11 +516,34 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
           </button>
         ))}
       </div>
+      {over > 0 && (
+        <KeepPicker staff={activeStaff} max={planOf(plan).maxStaff} keep={keep} setKeep={setKeep}
+          note={`План ${planOf(plan).name} позволява до ${planOf(plan).maxStaff} бръснар${planOf(plan).maxStaff > 1 ? "я" : ""}. Изберете кои да останат — останалите ще бъдат скрити от записването.`} />
+      )}
       {change.error && <p className="text-sm text-destructive">{(change.error as Error).message}</p>}
       {change.isSuccess && <p className="text-sm text-success">Планът е обновен.</p>}
       <button className="btn-primary w-full" disabled={same || change.isPending} onClick={() => change.mutate()}>
         {change.isPending ? "Запазване…" : "Смени плана"}
       </button>
+    </div>
+  );
+}
+
+function KeepPicker({ staff, max, keep, setKeep, note }: { staff: Staff[]; max: number; keep: string[]; setKeep: (v: string[]) => void; note: string }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
+      <p className="text-sm font-semibold text-destructive">{note}</p>
+      <p className="text-xs text-muted-foreground">Избрани: {keep.length} / {max}</p>
+      {staff.map((s) => {
+        const id = String(s.id), on = keep.includes(id);
+        return (
+          <button type="button" key={id} className="choice w-full text-left" data-active={on}
+            disabled={!on && keep.length >= max}
+            onClick={() => setKeep(on ? keep.filter((k) => k !== id) : [...keep, id])}>
+            <StaffAvatar name={s.name} url={s.avatar_url} /><span className="flex-1 font-semibold">{s.name}</span>{on && <Check className="size-4 text-primary" />}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -538,7 +571,29 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const tenantQ = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const planType = tenantQ.data?.plan_type ?? "starter";
-  const canAdd = canAddStaff(planType, staff.data?.length ?? 0);
+  const active = (staff.data ?? []).filter((s) => s.active !== false);
+  const canAdd = canAddStaff(planType, active.length);
+  const over = staffOverLimit(planType, active.length);
+  const [keep, setKeep] = useState<string[]>([]);
+  const trim = useMutation({
+    mutationFn: async () => {
+      const max = planOf(planType).maxStaff;
+      if (keep.length !== max) throw new Error(`Изберете точно ${max} бръснар(я).`);
+      const off = active.filter((s) => !keep.includes(String(s.id))).map((s) => s.id);
+      const { error } = await supabase.from("staff").update({ active: false }).in("id", off).eq("tenant_id", tenantId);
+      if (error) throw new Error("Неуспешно запазване. Опитайте отново.");
+    },
+    onSuccess: () => { setKeep([]); qc.invalidateQueries({ queryKey: ["staff"] }); },
+  });
+  const toggle = useMutation({
+    mutationFn: async (s: Staff) => {
+      const turnOn = s.active === false;
+      if (turnOn && !canAdd) throw new Error("Достигнахте лимита на вашия план.");
+      const { error } = await supabase.from("staff").update({ active: turnOn }).eq("id", s.id).eq("tenant_id", tenantId);
+      if (error) throw new Error(error.message.includes("лимита") ? "Достигнахте лимита на вашия план." : error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["staff"] }),
+  });
   const [form, setForm] = useState<StaffForm | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -546,7 +601,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
     mutationFn: async (f: StaffForm) => {
       const name = f.name.trim();
       if (!name) throw new Error("Въведете име на бръснаря.");
-      if (f.id == null && !canAddStaff(planType, staff.data?.length ?? 0)) throw new Error("Достигнахте лимита на вашия план.");
+      if (f.id == null && !canAddStaff(planType, active.length)) throw new Error("Достигнахте лимита на вашия план.");
       const avatar = f.avatar.trim();
       if (avatar && !/^https:\/\/\S+$/.test(avatar)) throw new Error("Линкът към снимката трябва да започва с https://");
       const row = { name, bio: f.bio.trim() || null, avatar_url: avatar || null };
@@ -577,6 +632,15 @@ function StaffManager({ tenantId }: { tenantId: string }) {
           </button>
         )}
       </div>
+      {over > 0 && (
+        <div className="space-y-2">
+          <KeepPicker staff={active} max={planOf(planType).maxStaff} keep={keep} setKeep={setKeep}
+            note={`Вашият план (${planOf(planType).name}) позволява до ${planOf(planType).maxStaff} бръснар${planOf(planType).maxStaff > 1 ? "я" : ""}. Изберете кои да останат активни. Дотогава клиентите виждат само първите ${planOf(planType).maxStaff}.`} />
+          {trim.error && <p className="text-sm text-destructive">{(trim.error as Error).message}</p>}
+          <button className="btn-primary w-full" disabled={trim.isPending} onClick={() => trim.mutate()}>{trim.isPending ? "Запазване…" : "Запази избора"}</button>
+        </div>
+      )}
+      {toggle.error && <p className="text-sm text-destructive">{(toggle.error as Error).message}</p>}
       {!canAdd && !form && (
         <Link to="/pricing" className="block rounded-2xl border border-primary/40 bg-primary/10 p-4 text-sm font-semibold text-primary">
           {planType === "starter" ? "Преминете към Про план (€20/месец) за до 5 бръснаря" : "Преминете към Премиум план (€35/месец) за неограничен брой бръснари"}
