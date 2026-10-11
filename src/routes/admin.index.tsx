@@ -1,4 +1,4 @@
-import { canAddStaff, formatEUR, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
+import { canAddStaff, formatEUR, paymentLink, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -526,7 +526,9 @@ function SubscriptionBanner({ tenantId }: { tenantId: string }) {
     <div className="mb-4 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
       <p className="text-sm font-semibold text-destructive">Вашият абонамент не е активен. Платете, за да се показва салонът ви на картата.</p>
       <p className="mt-1 text-xs text-muted-foreground">План: {plan.name} · {formatEUR(tenant.data.billing_period === "yearly" ? yearlyPrice(plan.monthly) : plan.monthly)} / {tenant.data.billing_period === "yearly" ? "година" : "месец"}</p>
-      <Link to="/pricing" className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</Link>
+      {(() => { const url = paymentLink(tenant.data.plan_type, tenant.data.billing_period, tenantId);
+        return url ? <a href={url} className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</a>
+          : <Link to="/pricing" className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</Link>; })()}
     </div>
   );
 }

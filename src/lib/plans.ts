@@ -21,3 +21,16 @@ export function canAddStaff(plan: unknown, currentCount: number) {
 }
 
 export const PENDING_PLAN_KEY = "pending_shop_plan";
+
+/** Stripe Payment Links per plan + billing. Missing ones fall back to the pricing page. */
+export const PAYMENT_LINKS: Partial<Record<`${PlanId}_${"monthly" | "yearly"}`, string>> = {
+  starter_monthly: "https://buy.stripe.com/test_6oU8wR9Qcaal6Pn175bjW00",
+};
+export function paymentLink(plan: unknown, billing: unknown, tenantId?: string, email?: string) {
+  const base = PAYMENT_LINKS[`${planOf(plan).id}_${billing === "yearly" ? "yearly" : "monthly"}`];
+  if (!base) return null;
+  const u = new URL(base);
+  if (tenantId) u.searchParams.set("client_reference_id", tenantId);
+  if (email) u.searchParams.set("prefilled_email", email);
+  return u.toString();
+}
