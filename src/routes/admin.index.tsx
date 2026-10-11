@@ -1,4 +1,4 @@
-import { canAddStaff, formatEUR, planOf, yearlyPrice } from "@/lib/plans";
+import { canAddStaff, formatEUR, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
-import type { Appointment, Service, Staff } from "@/lib/supabase";
+import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
   fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
@@ -462,7 +462,56 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <button className="btn-primary w-full" disabled={save.isPending || uploading} onClick={() => save.mutate()}>
         {save.isPending ? "Запазване…" : "Запази"}
       </button>
+      <PlanSettings tenantId={tenantId} />
     </section>
+  );
+}
+
+function PlanSettings({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
+  const t = tenant.data as (Tenant & { requested_plan?: string | null }) | undefined;
+  const [plan, setPlan] = useState<PlanId>("pro");
+  const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
+  useEffect(() => {
+    if (!t) return;
+    setPlan(planOf(t.plan_type).id);
+    setBilling(t.billing_period === "yearly" ? "yearly" : "monthly");
+  }, [t?.plan_type, t?.billing_period]);
+  const change = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("change_my_plan", { p_plan: plan, p_billing: billing });
+      if (error) throw new Error("Неуспешна смяна на плана. Опитайте отново.");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
+  });
+  if (!t) return null;
+  const current = planOf(t.plan_type);
+  const same = plan === current.id && billing === (t.billing_period === "yearly" ? "yearly" : "monthly");
+  return (
+    <div className="space-y-3 border-t border-border pt-4">
+      <h3 className="font-display font-bold">Абонаментен план</h3>
+      <p className="text-sm text-muted-foreground">Текущ план: <b className="text-foreground">{current.name}</b> · {t.billing_period === "yearly" ? "годишно" : "месечно"}</p>
+      {t.requested_plan && <p className="text-sm text-primary">Заявена смяна към {planOf(t.requested_plan).name} — чака плащане.</p>}
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-background p-1 text-sm">
+        <button type="button" className="slot !h-9 !border-0" data-active={billing === "monthly"} onClick={() => setBilling("monthly")}>Месечно</button>
+        <button type="button" className="slot !h-9 !border-0" data-active={billing === "yearly"} onClick={() => setBilling("yearly")}>Годишно</button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {PLANS.map((p) => (
+          <button type="button" key={p.id} className="choice !block text-left" data-active={plan === p.id} onClick={() => setPlan(p.id)}>
+            <span className="block font-display font-bold">{p.name}{p.id === current.id && <span className="ml-1 text-xs text-muted-foreground">(текущ)</span>}</span>
+            <span className="block text-sm text-muted-foreground">{formatEUR(billing === "yearly" ? yearlyPrice(p.monthly) : p.monthly)} / {billing === "yearly" ? "год." : "мес."}</span>
+            <span className="block text-xs text-muted-foreground">{p.maxStaff === Infinity ? "Неограничено бръснари" : `До ${p.maxStaff} бръснар${p.maxStaff > 1 ? "я" : ""}`}</span>
+          </button>
+        ))}
+      </div>
+      {change.error && <p className="text-sm text-destructive">{(change.error as Error).message}</p>}
+      {change.isSuccess && <p className="text-sm text-success">Планът е обновен.</p>}
+      <button className="btn-primary w-full" disabled={same || change.isPending} onClick={() => change.mutate()}>
+        {change.isPending ? "Запазване…" : "Смени плана"}
+      </button>
+    </div>
   );
 }
 
