@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         if (!(await verifyStripeSignature(body, request.headers.get("stripe-signature"), secret)))
           return new Response("Bad signature", { status: 400 });
 
-        const event = JSON.parse(body) as { type: string; data: { object: Record<string, any> } };
+        const event = JSON.parse(body) as { type: string; data: { object: { payment_status?: string; client_reference_id?: string | null; amount_total?: number | null; customer?: string | null } } };
         const o = event.data.object;
         try {
           if (event.type === "checkout.session.completed" && o.payment_status === "paid") {
