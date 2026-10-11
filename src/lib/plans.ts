@@ -2,9 +2,9 @@ export type PlanId = "starter" | "pro" | "premium";
 
 export const PLANS: { id: PlanId; name: string; monthly: number; maxStaff: number; popular?: boolean; tagline: string; features: string[] }[] = [
   { id: "starter", name: "Старт", monthly: 10, maxStaff: 1, tagline: "За самостоятелни бръснари",
-    features: ["1 бръснар", "Маркер на картата", "Онлайн резервации"] },
+    features: ["1 бръснар", "Маркер на картата", "Онлайн резервации", "Качване на снимки и аватари"] },
   { id: "pro", name: "Про", monthly: 20, maxStaff: 5, popular: true, tagline: "За растящи салони",
-    features: ["До 5 бръснаря", "Качване на снимки и аватари", "Статистики в панела"] },
+    features: ["До 5 бръснаря", "Статистики в панела"] },
   { id: "premium", name: "Премиум", monthly: 35, maxStaff: Infinity, tagline: "За водещи салони",
     features: ["Неограничен брой бръснари", "Приоритетна поддръжка", "Пълни персонализации"] },
 ];
