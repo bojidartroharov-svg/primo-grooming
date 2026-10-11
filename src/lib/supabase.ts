@@ -14,7 +14,7 @@ export type Tenant = { id: string; name: string; slug: string; phone: string | n
   daily_schedule?: import("./slots").WeekSchedule | null; status?: string | null; owner_id?: string | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null;
   plan_type?: string | null; billing_period?: string | null; subscription_status?: string | null };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
-export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null };
+export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null; active?: boolean | null };
 export type Appointment = {
   id: string | number;
   start_time: string;

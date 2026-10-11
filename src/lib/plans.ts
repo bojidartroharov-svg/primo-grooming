@@ -36,3 +36,7 @@ export function paymentLink(plan: unknown, billing: unknown, tenantId?: string, 
   if (email) u.searchParams.set("prefilled_email", email);
   return u.toString();
 }
+
+/** How many barbers must be switched off to fit the plan (0 = fits). */
+export const staffOverLimit = (plan: unknown, activeCount: number) =>
+  Math.max(0, activeCount - planOf(plan).maxStaff);
