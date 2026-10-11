@@ -1,4 +1,4 @@
-import { canAddStaff, formatEUR, planOf, PLANS, yearlyPrice, type PlanId }  from "@/lib/plans";
+import { canAddStaff, formatEUR, paymentLink, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
