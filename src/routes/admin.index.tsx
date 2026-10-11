@@ -671,12 +671,17 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       {staff.data?.length === 0 && <p className="py-6 text-center text-muted-foreground">Все още няма добавени бръснари.</p>}
       <ul className="space-y-3">
         {staff.data?.map((s) => (
-          <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+          <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4" style={{ opacity: s.active === false ? 0.55 : 1 }}>
             <StaffAvatar name={s.name} url={s.avatar_url} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{s.name}</p>
               {s.bio?.trim() && <p className="mt-0.5 text-sm text-muted-foreground">{s.bio}</p>}
+              {s.active === false && <p className="mt-1 text-xs font-semibold text-muted-foreground">Неактивен — не се показва на клиентите</p>}
             </div>
+            {(s.active === false ? canAdd : over === 0) && (
+              <button className="slot !h-9 !px-3 text-xs" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>
+                {s.active === false ? "Активирай" : "Изключи"}</button>
+            )}
             <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
               onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, bio: s.bio ?? "", avatar: s.avatar_url ?? "" }); }}>
               <Pencil className="size-4" /></button>
