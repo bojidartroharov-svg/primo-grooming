@@ -502,7 +502,20 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="font-display font-bold">Абонаментен план</h3>
       <p className="text-sm text-muted-foreground">Текущ план: <b className="text-foreground">{current.name}</b> · {t.billing_period === "yearly" ? "годишно" : "месечно"}</p>
-      {t.requested_plan && <p className="text-sm text-primary">Заявена смяна към {planOf(t.requested_plan).name} — чака плащане.</p>}
+      {(() => {
+        const target = t.requested_plan ?? (t.subscription_status !== "active" ? t.plan_type : null);
+        if (!target) return null;
+        const url = paymentLink(target, t.billing_period, tenantId);
+        return (
+          <div className="space-y-2 rounded-2xl border border-primary/40 bg-primary/10 p-4">
+            <p className="text-sm font-semibold text-primary">
+              {t.requested_plan ? `Заявена смяна към ${planOf(t.requested_plan).name} — чака плащане.` : `План ${planOf(target).name} — чака плащане.`}
+            </p>
+            {url ? <a href={url} className="btn-primary !h-10 w-full text-sm">Плати {planOf(target).name} ({formatEUR(t.billing_period === "yearly" ? yearlyPrice(planOf(target).monthly) : planOf(target).monthly)})</a>
+              : <p className="text-xs text-muted-foreground">Плащането за този период още не е налично. Свържете се с нас.</p>}
+          </div>
+        );
+      })()}
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-background p-1 text-sm">
         <button type="button" className="slot !h-9 !border-0" data-active={billing === "monthly"} onClick={() => setBilling("monthly")}>Месечно</button>
         <button type="button" className="slot !h-9 !border-0" data-active={billing === "yearly"} onClick={() => setBilling("yearly")}>Годишно</button>
