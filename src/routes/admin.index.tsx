@@ -511,7 +511,7 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
             <p className="text-sm font-semibold text-primary">
               {t.requested_plan ? `Заявена смяна към ${planOf(t.requested_plan).name} — чака плащане.` : `План ${planOf(target).name} — чака плащане.`}
             </p>
-            {url ? <a href={url} className="btn-primary !h-10 w-full text-sm">Плати {planOf(target).name} ({formatEUR(t.billing_period === "yearly" ? yearlyPrice(planOf(target).monthly) : planOf(target).monthly)})</a>
+            {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="btn-primary !h-10 w-full text-sm">Плати {planOf(target).name} ({formatEUR(t.billing_period === "yearly" ? yearlyPrice(planOf(target).monthly) : planOf(target).monthly)})</a>
               : <p className="text-xs text-muted-foreground">Плащането за този период още не е налично. Свържете се с нас.</p>}
           </div>
         );
@@ -573,7 +573,7 @@ function SubscriptionBanner({ tenantId }: { tenantId: string }) {
       <p className="text-sm font-semibold text-destructive">Вашият абонамент не е активен. Платете, за да се показва салонът ви на картата.</p>
       <p className="mt-1 text-xs text-muted-foreground">План: {plan.name} · {formatEUR(tenant.data.billing_period === "yearly" ? yearlyPrice(plan.monthly) : plan.monthly)} / {tenant.data.billing_period === "yearly" ? "година" : "месец"}</p>
       {(() => { const url = paymentLink(tenant.data.plan_type, tenant.data.billing_period, tenantId);
-        return url ? <a href={url} className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</a>
+        return url ? <a href={url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</a>
           : <Link to="/pricing" className="btn-primary mt-3 !h-10 w-full text-sm">Плати сега</Link>; })()}
     </div>
   );
