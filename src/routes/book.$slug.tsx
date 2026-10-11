@@ -7,6 +7,7 @@ import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
 import { StaffAvatar } from "@/components/StaffAvatar";
+import { planOf } from "@/lib/plans";
 
 export const Route = createFileRoute("/book/$slug")({
   head: () => ({
@@ -62,7 +63,9 @@ function BookingPage() {
   });
 
   const t = tenant.data;
-  const barber = staff.data?.find((x) => String(x.id) === staffId);
+  // Only barbers the salon pays for are bookable.
+  const barbers = (staff.data ?? []).filter((x) => x.active !== false).slice(0, planOf(t?.plan_type).maxStaff);
+  const barber = barbers.find((x) => String(x.id) === staffId);
   const day = dayScheduleFor(date, barber?.schedule ?? t?.daily_schedule);
   const dayOff = !day.active;
   const service = services.data?.find((x) => String(x.id) === serviceId);
@@ -132,7 +135,7 @@ function BookingPage() {
         <section>
           <h2 className="section-title">2. Бръснар</h2>
           <div className="grid gap-2 sm:grid-cols-2">
-            {staff.data?.map((b) => (
+            {barbers.map((b) => (
               <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice !items-start gap-3 text-left" data-active={staffId === String(b.id)}>
                 <StaffAvatar name={b.name} url={b.avatar_url} />
                 <span className="min-w-0 flex-1">
