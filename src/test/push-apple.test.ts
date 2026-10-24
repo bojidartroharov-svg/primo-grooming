@@ -13,3 +13,13 @@ describe("iOS push subscriptions", () => {
     expect(r.endpoint).toBe(endpoint);
   });
 });
+
+import { bufferToBase64Url, urlBase64ToUint8Array } from "@/lib/push";
+describe("key conversion", () => {
+  it("round-trips a 65-byte p256dh key as 87 base64url chars", () => {
+    const bytes = new Uint8Array(65).map((_, i) => (i * 37) % 256);
+    const s = bufferToBase64Url(bytes.buffer);
+    expect(s).toMatch(/^[A-Za-z0-9_-]{87}$/);
+    expect(Array.from(urlBase64ToUint8Array(s))).toEqual(Array.from(bytes));
+  });
+});
