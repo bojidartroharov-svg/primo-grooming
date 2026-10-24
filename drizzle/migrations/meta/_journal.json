@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792855883920,
+      "tag": "0000_private_push_subscriptions",
+      "breakpoints": true
+    }
+  ]
 }
