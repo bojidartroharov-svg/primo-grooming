@@ -26,6 +26,14 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+// Subscription key bytes -> unpadded base64url (format Web Push senders expect).
+export function bufferToBase64Url(buf: ArrayBuffer | null): string {
+  if (!buf) return "";
+  let bin = "";
+  for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
   if (!a) return false;
   const x = new Uint8Array(a);
@@ -60,13 +68,16 @@ export async function enableBookingPush(
     subscription ??= await registration.pushManager.subscribe({
       userVisibleOnly: true, applicationServerKey: applicationServerKey as BufferSource,
     });
-    const json = subscription.toJSON();
-    if (!json.endpoint || !json.keys?.["p256dh"] || !json.keys["auth"]) throw new Error("Непълен push абонамент.");
-    await save({ data: { ...booking, endpoint: json.endpoint, p256dh: json.keys["p256dh"], auth: json.keys["auth"] } });
-    console.log("Push subscription success:", subscription);
+    const sub = subscription;
+    const endpoint = sub.endpoint;
+    const p256dh = bufferToBase64Url(sub.getKey("p256dh"));
+    const auth = bufferToBase64Url(sub.getKey("auth"));
+    if (!endpoint || !p256dh || !auth) throw new Error("Непълен push абонамент.");
+    await save({ data: { ...booking, endpoint, p256dh, auth } });
+    console.log("Успешно записан абонамент в Supabase:", sub);
     return "enabled";
   } catch (err) {
-    console.error("Push subscription error:", err);
+    console.error("Грешка при запис:", err);
     throw err;
   }
 }
