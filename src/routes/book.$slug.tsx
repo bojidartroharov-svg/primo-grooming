@@ -1,11 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Bell, Check, Clock, Loader2 } from "lucide-react";
-import { useServerFn } from "@tanstack/react-start";
-import { Button } from "@/components/ui/button";
-import { enableBookingPush, isIOSNotStandalone, type PushBooking, type PushState } from "@/lib/push";
-import { getPushPublicKey, savePushSubscription } from "@/lib/push.functions";
+import { Check, Clock, Loader2 } from "lucide-react";
+import { NotificationInstallButton } from "@/components/NotificationInstallButton";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -43,16 +40,6 @@ function BookingPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [hp, setHp] = useState("");
-  const [pushState, setPushState] = useState<PushState>("idle");
-  const [pushError, setPushError] = useState("");
-  const getKey = useServerFn(getPushPublicKey);
-  const savePush = useServerFn(savePushSubscription);
-  const requestPush = async (booking: PushBooking) => {
-    setPushState("pending");
-    setPushError("");
-    try { setPushState(await enableBookingPush(booking, getKey, savePush)); }
-    catch { setPushState("error"); setPushError("Часът е запазен, но известията не бяха включени."); }
-  };
 
   const book = useMutation({
     mutationFn: async () => {
@@ -78,7 +65,6 @@ function BookingPage() {
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
     },
-    onSuccess: (booking) => { if (booking) void requestPush(booking); },
   });
 
   const t = tenant.data;
@@ -124,14 +110,7 @@ function BookingPage() {
           </div>
           <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
           <p className="mt-2 text-muted-foreground">{date} в {time} ч. Очакваме те, {name}.</p>
-          {book.data && <div className="mt-6 space-y-3" aria-live="polite">
-            {pushState === "pending" && <p className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Включване на известия…</p>}
-            {pushState === "enabled" && <p className="text-primary">Известията са включени.</p>}
-            {pushState === "denied" && <p className="text-sm text-muted-foreground">Известията са блокирани в настройките на браузъра.</p>}
-            {pushState === "unsupported" && <p className="text-sm text-muted-foreground">{isIOSNotStandalone() ? "За да получавате известия на iPhone, натиснете бутона Споделяне (Share) и изберете Добави към началния екран (Add to Home Screen)." : "Този браузър не поддържа push известия. На iPhone отворете приложението от началния екран."}</p>}
-            {pushError && <p className="text-sm text-muted-foreground">{pushError}</p>}
-            {(pushState === "idle" || pushState === "error") && <Button variant="outline" onClick={() => { if (book.data) void requestPush(book.data); }}><Bell />Включи известия</Button>}
-          </div>}
+          {book.data && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
           <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
       </div>
