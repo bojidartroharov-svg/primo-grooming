@@ -24,6 +24,10 @@ export type Database = {
           last_sent_at: string | null
           p256dh: string
           phone_number: string
+          reminder_1h_sent_at: string | null
+          reminder_24h_sent_at: string | null
+          shop_name: string | null
+          start_time: string | null
           tenant_id: string
         }
         Insert: {
@@ -35,6 +39,10 @@ export type Database = {
           last_sent_at?: string | null
           p256dh: string
           phone_number: string
+          reminder_1h_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
+          shop_name?: string | null
+          start_time?: string | null
           tenant_id: string
         }
         Update: {
@@ -46,6 +54,10 @@ export type Database = {
           last_sent_at?: string | null
           p256dh?: string
           phone_number?: string
+          reminder_1h_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
+          shop_name?: string | null
+          start_time?: string | null
           tenant_id?: string
         }
         Relationships: []
@@ -66,6 +78,10 @@ export type Database = {
           last_sent_at: string | null
           p256dh: string
           phone_number: string
+          reminder_1h_sent_at: string | null
+          reminder_24h_sent_at: string | null
+          shop_name: string | null
+          start_time: string | null
           tenant_id: string
         }[]
         SetofOptions: {
