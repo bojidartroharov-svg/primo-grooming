@@ -22,7 +22,8 @@ export const Route = createFileRoute("/api/public/jobs/booking-reminders")({
         const column = kind === "24h" ? "reminder_24h_sent_at" : "reminder_1h_sent_at";
         // Claim first so overlapping runs never send twice.
         const { data: claimed } = await supabaseAdmin.from("push_subscriptions")
-          .update({ [column]: new Date().toISOString() }).eq("id", sub.id).is(column, null).select("id");
+          .update(kind === "24h" ? { reminder_24h_sent_at: new Date().toISOString() } : { reminder_1h_sent_at: new Date().toISOString() })
+          .eq("id", sub.id).is(column, null).select("id");
         if (!claimed?.length) continue;
         const booking = await fetchShopBooking(sub.booking_id, sub.tenant_id);
         if (!booking || booking.status === "canceled") continue;
