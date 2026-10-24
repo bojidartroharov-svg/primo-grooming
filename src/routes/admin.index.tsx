@@ -199,17 +199,19 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                     </div>
                   </div>
                   {a.status === "confirmed" && (
-                    <div className="mt-4 grid grid-cols-2 gap-2">
-                      <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "completed" })}>
-                        <Check className="size-4" />Завършена
+                    <>
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "completed" })}>
+                          <Check className="size-4" />Завършена
+                        </button>
+                        <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "canceled" })}>
+                          <X className="size-4" />Отказана
+                        </button>
+                      </div>
+                      <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
+                        <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
                       </button>
-                      <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "canceled" })}>
-                        <X className="size-4" />Отказана
-                      </button>
-                    </div>
-                    <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
-                      <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
-                    </button>
+                    </>
                   )}
                 </li>
                     ))}
