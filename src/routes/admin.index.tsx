@@ -2,11 +2,13 @@ import { canAddStaff, formatEUR, staffOverLimit, paymentLink, planOf, PLANS, yea
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { BellRing, Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
+import { sendOwnerNotification } from "@/lib/push";
 import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
@@ -111,6 +113,19 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
     onSuccess: () => qc.invalidateQueries({ queryKey: ["appts"] }),
   });
 
+  // Owner-initiated reminder: any error or non-200 response surfaces verbatim in a toast.
+  const notify = useMutation({
+    mutationFn: async (a: Appointment) => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Необходим е вход.");
+      const time = new Date(a.start_time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
+      return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone, message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
+    },
+    onSuccess: ({ sent }) => toast.success(sent > 0 ? "Известието е изпратено." : "Изпратено — няма абонирано устройство за този телефон."),
+    onError: (err) => toast.error("Грешка при изпращане на известието", { description: (err as Error).message }),
+  });
+
   return (
     <div className="min-h-screen pb-10">
       <AppHeader mode="admin" tenantId={tenantId} />
@@ -184,14 +199,19 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                     </div>
                   </div>
                   {a.status === "confirmed" && (
-                    <div className="mt-4 grid grid-cols-2 gap-2">
-                      <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "completed" })}>
-                        <Check className="size-4" />Завършена
+                    <>
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "completed" })}>
+                          <Check className="size-4" />Завършена
+                        </button>
+                        <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "canceled" })}>
+                          <X className="size-4" />Отказана
+                        </button>
+                      </div>
+                      <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
+                        <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
                       </button>
-                      <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "canceled" })}>
-                        <X className="size-4" />Отказана
-                      </button>
-                    </div>
+                    </>
                   )}
                 </li>
                     ))}
