@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { pushSubscriptionInput, normalizePushPhone } from "./push-schema";
-import { SUPABASE_URL } from "./supabase";
+import { initialReminderFlags, messageFor } from "./push-reminders";
 
 export const getPushPublicKey = createServerFn({ method: "GET" }).handler(async () => {
   const publicKey = process.env["VAPID_PUBLIC_KEY"];
@@ -11,21 +11,19 @@ export const getPushPublicKey = createServerFn({ method: "GET" }).handler(async 
 export const savePushSubscription = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => pushSubscriptionInput.parse(input))
   .handler(async ({ data }) => {
-    const key = process.env["SHOP_DB_SERVICE_KEY"];
-    if (!key) throw new Error("Известията още не са настроени.");
+    if (!process.env["SHOP_DB_SERVICE_KEY"]) throw new Error("Известията още не са настроени.");
     // The random booking ID is a capability issued by this browser before INSERT.
     // Verify the saved booking privately; guests never gain SELECT on appointments.
-    const headers = new Headers({ apikey: key });
-    if (!key.startsWith("sb_")) headers.set("Authorization", `Bearer ${key}`);
-    const query = new URLSearchParams({ id: `eq.${data.booking_id}`, tenant_id: `eq.${data.tenant_id}`, select: "client_phone", limit: "1" });
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/appointments?${query}`, { headers });
-    if (!response.ok) throw new Error("Неуспешна проверка на резервацията.");
-    const rows = await response.json() as { client_phone: string }[];
-    const booking = rows[0];
+    const { fetchShopBooking, deliverPush } = await import("./push-deliver.server");
+    const booking = await fetchShopBooking(data.booking_id, data.tenant_id);
     if (!booking || normalizePushPhone(booking.client_phone) !== data.phone_number)
       throw new Error("Резервацията не е потвърдена.");
+    const shop = booking.tenants?.name ?? "Салонът";
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("push_subscriptions").upsert(data, { onConflict: "tenant_id,endpoint" });
-    if (error) throw new Error("Известията не бяха включени. Опитайте отново.");
+    const { data: row, error } = await supabaseAdmin.from("push_subscriptions").upsert({
+      ...data, start_time: booking.start_time, shop_name: shop, ...initialReminderFlags(booking.start_time),
+    }, { onConflict: "tenant_id,endpoint" }).select("id,endpoint,p256dh,auth").single();
+    if (error || !row) throw new Error("Известията не бяха включени. Опитайте отново.");
+    await deliverPush(row, shop, messageFor("confirm", shop, booking.start_time));
     return { saved: true };
   });
