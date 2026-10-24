@@ -17,38 +17,56 @@ export function isIOSNotStandalone(): boolean {
   return isIOS && nav.standalone !== true;
 }
 
+// Base64url VAPID key -> bytes (adds the padding atob requires).
+export function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const clean = base64String.trim();
+  const padding = "=".repeat((4 - (clean.length % 4)) % 4);
+  const base64 = (clean + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
+  if (!a) return false;
+  const x = new Uint8Array(a);
+  return x.length === b.length && x.every((v, i) => v === b[i]);
+}
+
 export async function enableBookingPush(
   booking: PushBooking,
   getKey: () => Promise<{ publicKey: string | null }> = getPushPublicKey,
   save: (input: { data: PushBooking & { endpoint: string; p256dh: string; auth: string } }) => Promise<{ saved: boolean }> = savePushSubscription,
 ): Promise<PushState> {
-  if (!pushSupported()) return "unsupported";
-  if (Notification.permission === "denied") return "denied";
-  const { publicKey } = await getKey();
-  if (!publicKey) throw new Error("Известията още не са настроени.");
-  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-  if (permission !== "granted") return permission === "denied" ? "denied" : "idle";
-  // Messaging only: this worker never intercepts requests or caches the app.
-  const registration = await navigator.serviceWorker.register("/push-notifications-sw.js", { scope: "/" });
-  if (!registration.active) {
-    await new Promise<void>((resolve, reject) => {
-      const worker = registration.installing ?? registration.waiting;
-      if (!worker) { reject(new Error("Известията не могат да бъдат включени.")); return; }
-      const timeout = setTimeout(() => reject(new Error("Опитайте отново.")), 10000);
-      const check = () => {
-        if (worker.state === "activated") { clearTimeout(timeout); worker.removeEventListener("statechange", check); resolve(); }
-        if (worker.state === "redundant") { clearTimeout(timeout); reject(new Error("Опитайте отново.")); }
-      };
-      worker.addEventListener("statechange", check);
-      check();
+  try {
+    if (!pushSupported()) return "unsupported";
+    if (Notification.permission === "denied") return "denied";
+    const { publicKey } = await getKey();
+    if (!publicKey) throw new Error("VAPID_PUBLIC_KEY не е зададен.");
+    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (permission !== "granted") return permission === "denied" ? "denied" : "idle";
+    // Messaging only: this worker never intercepts requests or caches the app.
+    await navigator.serviceWorker.register("/push-notifications-sw.js", { scope: "/" });
+    const registration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Service worker timeout")), 10000)),
+    ]);
+    const applicationServerKey = urlBase64ToUint8Array(publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+    // Re-subscribe if an old subscription was made with a different VAPID key.
+    if (subscription && !sameKey(subscription.options.applicationServerKey, applicationServerKey)) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    subscription ??= await registration.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: applicationServerKey as BufferSource,
     });
+    const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.["p256dh"] || !json.keys["auth"]) throw new Error("Непълен push абонамент.");
+    await save({ data: { ...booking, endpoint: json.endpoint, p256dh: json.keys["p256dh"], auth: json.keys["auth"] } });
+    console.log("Push subscription success:", subscription);
+    return "enabled";
+  } catch (err) {
+    console.error("Push subscription error:", err);
+    throw err;
   }
-  const bytes = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-  const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({
-    userVisibleOnly: true, applicationServerKey: bytes,
-  });
-  const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.["p256dh"] || !json.keys["auth"]) throw new Error("Неуспешно включване на известията.");
-  await save({ data: { ...booking, endpoint: json.endpoint, p256dh: json.keys["p256dh"], auth: json.keys["auth"] } });
-  return "enabled";
 }
