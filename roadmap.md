@@ -1,5 +1,5 @@
 # Web Push
-- [ ] Implement booking permission and messaging-only worker.
-- [ ] Store private subscriptions and protect sending with shop ownership.
+- [x] Implement booking permission and messaging-only worker.
+- [x] Store private subscriptions and protect sending with shop ownership.
 - [ ] Validate tests and booking integration.
-- [ ] Configure existing VAPID keys (requires builder's secure input).
+- [x] Configure existing VAPID keys (saved through secure form).
