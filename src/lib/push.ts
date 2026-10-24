@@ -8,6 +8,15 @@ export function pushSupported() {
     "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
 }
 
+// iOS Safari only allows Web Push inside the installed home-screen app.
+export function isIOSNotStandalone(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & { standalone?: boolean; platform?: string; maxTouchPoints?: number };
+  const ua = nav.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (nav.platform === "MacIntel" && (nav.maxTouchPoints ?? 0) > 1);
+  return isIOS && nav.standalone !== true;
+}
+
 export async function enableBookingPush(
   booking: PushBooking,
   getKey: () => Promise<{ publicKey: string | null }> = getPushPublicKey,

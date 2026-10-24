@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, Check, Clock, Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { enableBookingPush, type PushBooking, type PushState } from "@/lib/push";
+import { enableBookingPush, isIOSNotStandalone, type PushBooking, type PushState } from "@/lib/push";
 import { getPushPublicKey, savePushSubscription } from "@/lib/push.functions";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
@@ -128,7 +128,7 @@ function BookingPage() {
             {pushState === "pending" && <p className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Включване на известия…</p>}
             {pushState === "enabled" && <p className="text-primary">Известията са включени.</p>}
             {pushState === "denied" && <p className="text-sm text-muted-foreground">Известията са блокирани в настройките на браузъра.</p>}
-            {pushState === "unsupported" && <p className="text-sm text-muted-foreground">Този браузър не поддържа push известия. На iPhone отворете приложението от началния екран.</p>}
+            {pushState === "unsupported" && <p className="text-sm text-muted-foreground">{isIOSNotStandalone() ? "За да получавате известия на iPhone, натиснете бутона Споделяне (Share) и изберете Добави към началния екран (Add to Home Screen)." : "Този браузър не поддържа push известия. На iPhone отворете приложението от началния екран."}</p>}
             {pushError && <p className="text-sm text-muted-foreground">{pushError}</p>}
             {(pushState === "idle" || pushState === "error") && <Button variant="outline" onClick={() => { if (book.data) void requestPush(book.data); }}><Bell />Включи известия</Button>}
           </div>}
