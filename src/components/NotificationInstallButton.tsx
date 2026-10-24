@@ -14,7 +14,7 @@ function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
 }
 
-// Enable push inside the installed app, or guide iOS Safari users to install first.
+// Allow supported browsers; only iOS needs home-screen installation.
 export function NotificationInstallButton({ booking }: Props) {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
@@ -73,11 +73,11 @@ export function NotificationInstallButton({ booking }: Props) {
     );
   }
 
-  if (!installed || !pushSupported()) {
-    return <p className="text-sm text-muted-foreground">Този браузър не поддържа push известия. На iPhone отворете приложението от началния екран.</p>;
+  if (!pushSupported()) {
+    return <p className="text-sm text-muted-foreground">Този браузър не поддържа push известия.</p>;
   }
 
-  // Installed app: enable notifications and save the subscription.
+  // Supported browser or installed app: enable and save on consent.
   return (
     <div className="space-y-3">
       {state === "pending" && <p className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Включване на известия…</p>}
