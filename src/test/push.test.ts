@@ -4,7 +4,7 @@ vi.mock("@/lib/push.functions", () => ({ getPushPublicKey: vi.fn(), savePushSubs
 import { enableBookingPush, isIOSNotStandalone } from "@/lib/push";
 
 const booking = { booking_id: "146862d5-6af1-49a2-bee8-524fd5a02e84", tenant_id: "146862d5-6af1-49a2-bee8-524fd5a02e84", phone_number: "0888123456" };
-const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/example", keys: { p256dh: "A".repeat(87), auth: "B".repeat(22) } };
+const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/example", keys: { p256dh: "A".repeat(87), auth: "A".repeat(22) } };
 
 describe("push security", () => {
   it("matches local and international Bulgarian phone formats", () => expect(normalizePushPhone("0888 123456")).toBe("+359888123456"));
