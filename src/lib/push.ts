@@ -10,8 +10,8 @@ export function pushSupported() {
 
 export async function enableBookingPush(
   booking: PushBooking,
-  getKey = getPushPublicKey,
-  save = savePushSubscription,
+  getKey: () => Promise<{ publicKey: string | null }> = getPushPublicKey,
+  save: (input: { data: PushBooking & { endpoint: string; p256dh: string; auth: string } }) => Promise<{ saved: boolean }> = savePushSubscription,
 ): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";
@@ -39,7 +39,7 @@ export async function enableBookingPush(
     userVisibleOnly: true, applicationServerKey: bytes,
   });
   const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) throw new Error("Неуспешно включване на известията.");
-  await save({ data: { ...booking, endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth } });
+  if (!json.endpoint || !json.keys?.["p256dh"] || !json.keys["auth"]) throw new Error("Неуспешно включване на известията.");
+  await save({ data: { ...booking, endpoint: json.endpoint, p256dh: json.keys["p256dh"], auth: json.keys["auth"] } });
   return "enabled";
 }
