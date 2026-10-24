@@ -81,3 +81,46 @@ export async function enableBookingPush(
     throw err;
   }
 }
+
+// Manual owner send: POST to the delivery endpoint. On any error or non-200
+// status the exact response text becomes the thrown error message.
+export type SendNotificationResult = { sent: number; failed: number };
+export type SendNotificationInput = { tenant_id: string; phone_number: string; message: string; accessToken: string };
+
+export async function sendOwnerNotification(
+  input: SendNotificationInput,
+  doFetch: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Promise<SendNotificationResult> {
+  let res: Response;
+  try {
+    res = await doFetch("/api/public/send-notification", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${input.accessToken}` },
+      body: JSON.stringify({ tenant_id: input.tenant_id, phone_number: input.phone_number, message: input.message }),
+    });
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : String(err));
+  }
+  const text = await res.text();
+  if (!res.ok) throw new Error(errorText(text));
+  try {
+    const body = JSON.parse(text) as SendNotificationResult;
+    return { sent: body.sent ?? 0, failed: body.failed ?? 0 };
+  } catch {
+    throw new Error(errorText(text));
+  }
+}
+
+function errorText(text: string): string {
+  try {
+    const body = JSON.parse(text) as { error?: unknown; message?: unknown };
+    if (typeof body.error === "string") return body.error;
+    if (typeof body.message === "string") return body.message;
+    if (body.error && typeof body.error === "object" && typeof (body.error as { message?: unknown }).message === "string") {
+      return (body.error as { message: string }).message;
+    }
+  } catch {
+    // plain-text body: show it verbatim
+  }
+  return text;
+}
