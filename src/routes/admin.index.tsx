@@ -113,6 +113,19 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
     onSuccess: () => qc.invalidateQueries({ queryKey: ["appts"] }),
   });
 
+  // Owner-initiated reminder: any error or non-200 response surfaces verbatim in a toast.
+  const notify = useMutation({
+    mutationFn: async (a: Appointment) => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Необходим е вход.");
+      const time = new Date(a.start_time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
+      return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone, message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
+    },
+    onSuccess: ({ sent }) => toast.success(sent > 0 ? "Известието е изпратено." : "Изпратено — няма абонирано устройство за този телефон."),
+    onError: (err) => toast.error("Грешка при изпращане на известието", { description: (err as Error).message }),
+  });
+
   return (
     <div className="min-h-screen pb-10">
       <AppHeader mode="admin" tenantId={tenantId} />
@@ -194,6 +207,9 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                         <X className="size-4" />Отказана
                       </button>
                     </div>
+                    <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
+                      <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
+                    </button>
                   )}
                 </li>
                     ))}
