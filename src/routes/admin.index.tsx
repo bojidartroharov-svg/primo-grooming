@@ -2,11 +2,13 @@ import { canAddStaff, formatEUR, staffOverLimit, paymentLink, planOf, PLANS, yea
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { BellRing, Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
+import { sendOwnerNotification } from "@/lib/push";
 import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
