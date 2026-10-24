@@ -45,6 +45,12 @@ export const Route = createFileRoute("/api/public/send-notification")({
             if (result.ok) sent++; else failed++;
           } catch { failed++; }
         }
+        if (!subscriptions?.length) {
+          const { count } = await supabaseAdmin.from("push_subscriptions").select("id", { count: "exact", head: true })
+            .eq("tenant_id", input.tenant_id).eq("phone_number", input.phone_number);
+          if (count) return Response.json({ error: "Изчакайте 30 секунди преди да изпратите ново известие до този клиент." }, { status: 429 });
+          return Response.json({ error: "Клиентът не е включил известия. Той трябва да натисне „Включи известия за час“ след като запази часа (на iPhone — първо да добави сайта на началния екран)." }, { status: 404 });
+        }
         return Response.json({ sent, failed }, { headers: { "Cache-Control": "no-store" } });
       } catch {
         return Response.json({ error: "Неуспешно изпращане на известието." }, { status: 502 });
