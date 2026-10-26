@@ -85,7 +85,7 @@ export async function enableBookingPush(
 
 // Manual owner send: POST to the delivery endpoint. On any error or non-200
 // status the exact response text becomes the thrown error message.
-export type SendNotificationResult = { sent: number; failed: number };
+export type SendNotificationResult = { sent: number; failed: number; results: import("./push-schema").PushDelivery[] };
 export type SendNotificationInput = { tenant_id: string; phone_number: string; message: string; accessToken: string };
 
 export async function sendOwnerNotification(
@@ -106,7 +106,7 @@ export async function sendOwnerNotification(
   if (!res.ok) throw new Error(errorText(text));
   try {
     const body = JSON.parse(text) as SendNotificationResult;
-    return { sent: body.sent ?? 0, failed: body.failed ?? 0 };
+    return { sent: body.sent ?? 0, failed: body.failed ?? 0, results: body.results ?? [] };
   } catch {
     throw new Error(errorText(text));
   }

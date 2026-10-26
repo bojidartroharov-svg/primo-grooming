@@ -30,3 +30,30 @@ export const pushMessageInput = z.object({
   phone_number: z.string().max(20).transform(normalizePushPhone),
   message: z.string().trim().min(1).max(500),
 });
+export type PushDelivery = { ok: boolean; provider: "apple" | "google" | "mozilla" | "windows" | "other"; status: number | null; reason: string | null };
+
+export function pushProvider(endpoint: string): PushDelivery["provider"] {
+  const host = (() => { try { return new URL(endpoint).hostname; } catch { return ""; } })();
+  if (host === "web.push.apple.com") return "apple";
+  if (host === "fcm.googleapis.com") return "google";
+  if (host.endsWith("mozilla.com")) return "mozilla";
+  if (host.endsWith("windows.com")) return "windows";
+  return "other";
+}
+
+/** Apple rejects VAPID subjects like "mailto: <a@b.bg>" with BadJwtToken; normalize to "mailto:a@b.bg". */
+export function cleanVapidSubject(subject: string | undefined): string | undefined {
+  if (!subject) return subject;
+  const s = subject.replace(/[\s<>]+/g, "");
+  return s || undefined;
+}
+
+const PROVIDER_LABEL: Record<PushDelivery["provider"], string> = { apple: "Apple (iPhone)", google: "Google (Android/Chrome)", mozilla: "Firefox", windows: "Windows", other: "Устройство" };
+
+/** One plain line per device for the owner's schedule toast. */
+export function describeDelivery(d: PushDelivery): string {
+  const who = PROVIDER_LABEL[d.provider];
+  if (d.ok) return `${who}: прието ✓`;
+  if (d.status === 404 || d.status === 410) return `${who}: абонаментът е изтекъл (премахнат)`;
+  return `${who}: отказано${d.status ? ` (${d.status}${d.reason ? ` ${d.reason}` : ""})` : ""}`;
+}

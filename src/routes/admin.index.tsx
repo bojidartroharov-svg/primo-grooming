@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { ImageInput } from "@/components/ImageInput";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { sendOwnerNotification } from "@/lib/push";
+import { describeDelivery } from "@/lib/push-schema";
 import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
@@ -122,7 +123,11 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
       const time = new Date(a.start_time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
       return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone, message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
     },
-    onSuccess: ({ sent }) => toast.success(sent > 0 ? "Известието е изпратено." : "Изпратено — няма абонирано устройство за този телефон."),
+    onSuccess: ({ sent, results }) => {
+      const description = results.map(describeDelivery).join("\n");
+      if (sent > 0) toast.success("Известието е прието за доставка.", { description, duration: 8000 });
+      else toast.error("Известието е отказано от всички устройства.", { description, duration: 12000 });
+    },
     onError: (err) => toast.error("Грешка при изпращане на известието", { description: (err as Error).message }),
   });
 
