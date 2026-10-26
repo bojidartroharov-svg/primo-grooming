@@ -6,7 +6,8 @@ type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 export async function deliverPush(sub: Sub, title: string, body: string): Promise<boolean> {
   const publicKey = process.env["VAPID_PUBLIC_KEY"];
   const privateKey = process.env["VAPID_PRIVATE_KEY"];
-  const subject = process.env["VAPID_SUBJECT"];
+  // Apple rejects VAPID JWTs whose subject contains whitespace (e.g. "mailto: a@b").
+  const subject = process.env["VAPID_SUBJECT"]?.replace(/\s+/g, "");
   if (!publicKey || !privateKey || !subject || !isPushEndpoint(sub.endpoint)) return false;
   try {
     const { buildPushPayload } = await import("@block65/webcrypto-web-push");
