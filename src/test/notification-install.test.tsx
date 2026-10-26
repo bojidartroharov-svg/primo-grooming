@@ -23,24 +23,26 @@ describe("browser notification eligibility", () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it("allows supported non-installed browsers to activate push after a click", async () => {
+  it("opens the modal and activates push when the main button is clicked", async () => {
     const view = render(<NotificationInstallButton booking={booking} />);
+    const btn = await view.findByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ });
     expect(enableBookingPush).not.toHaveBeenCalled();
-    fireEvent.click(view.getByRole("button"));
+    fireEvent.click(btn);
     await waitFor(() => expect(enableBookingPush).toHaveBeenCalledWith(booking, expect.any(Function), expect.any(Function)));
   });
 
-  it("requires installation on iPhone before activating push", async () => {
+  it("shows install steps on non-installed iPhone instead of activating push", async () => {
     vi.stubGlobal("navigator", { userAgent: "iPhone Safari", standalone: false, serviceWorker: {} });
     const view = render(<NotificationInstallButton booking={booking} />);
-    fireEvent.click(view.getByRole("button"));
-    await waitFor(() => expect(view.getByRole("dialog")).toBeInTheDocument());
+    await view.findByText(/Добави към началния екран/);
+    expect(view.queryByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ })).toBeNull();
     expect(enableBookingPush).not.toHaveBeenCalled();
   });
 
   it("allows installed iPhone apps to activate push", async () => {
     vi.stubGlobal("navigator", { userAgent: "iPhone Safari", standalone: true, serviceWorker: {} });
-    render(<NotificationInstallButton booking={booking} />);
+    const view = render(<NotificationInstallButton booking={booking} />);
+    fireEvent.click(await view.findByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ }));
     await waitFor(() => expect(enableBookingPush).toHaveBeenCalledWith(booking, expect.any(Function), expect.any(Function)));
   });
 

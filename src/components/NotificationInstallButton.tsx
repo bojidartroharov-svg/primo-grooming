@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Bell, Loader2, PlusSquare, Share } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, BellRing, Loader2, PlusSquare, Share } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,83 +8,80 @@ import { getPushPublicKey, savePushSubscription } from "@/lib/push.functions";
 
 type Props = { booking: PushBooking };
 
-function isInstalled(): boolean {
-  if (typeof window === "undefined") return false;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
-  return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
-}
-
-// Allow supported browsers; only iOS needs home-screen installation.
+// After a booking: a big modal opens; its main button requests permission and saves the subscription.
 export function NotificationInstallButton({ booking }: Props) {
-  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<"ios" | "push" | "unsupported" | null>(null);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<PushState>("idle");
   const [error, setError] = useState("");
   const getKey = useServerFn(getPushPublicKey);
   const savePush = useServerFn(savePushSubscription);
-  const autoRan = useRef(false);
-
-  useEffect(() => { setInstalled(isInstalled()); }, []);
 
   useEffect(() => {
-    // Same as before: ask for permission automatically right after the booking.
-    if (installed === null || autoRan.current) return;
-    autoRan.current = true;
-    if (installed && pushSupported()) void enable();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [installed]);
+    const m = isIOSNotStandalone() ? "ios" : pushSupported() ? "push" : "unsupported";
+    setMode(m);
+    if (m !== "unsupported") setOpen(true);
+  }, []);
 
   const enable = async () => {
     setState("pending");
     setError("");
-    try { setState(await enableBookingPush(booking, getKey, savePush)); }
-    catch { setState("error"); setError("Часът е запазен, но известията не бяха включени."); }
+    try {
+      const result = await enableBookingPush(booking, getKey, savePush);
+      setState(result);
+      if (result === "enabled") setOpen(false);
+    } catch { setState("error"); setError("Часът е запазен, но известията не бяха включени."); }
   };
 
-  if (installed === null) return null;
+  if (mode === null) return null;
+  if (mode === "unsupported") return <p className="text-sm text-muted-foreground">Този браузър не поддържа push известия.</p>;
 
-  // iOS Safari outside the installed app: guide the user to Add to Home Screen.
-  if (isIOSNotStandalone()) {
-    return (
-      <>
-        <Button variant="outline" onClick={() => setOpen(true)}><Share />Инсталирай за известия (iOS)</Button>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="sm:max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Добави на началния екран</DialogTitle>
-              <DialogDescription>За да получавате напомняния за вашите часове на iPhone:</DialogDescription>
-            </DialogHeader>
-            <ol className="space-y-3 text-left text-sm">
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><Share className="size-4" /></span>
-                <span><span className="font-semibold">Стъпка 1:</span> Натиснете бутона Споделяне (иконката ⎋ долу в Safari).</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><PlusSquare className="size-4" /></span>
-                <span><span className="font-semibold">Стъпка 2:</span> Изберете „Добави към началния екран“ (+).</span>
-              </li>
-            </ol>
-            <DialogFooter>
-              <Button onClick={() => setOpen(false)}>Разбрах</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </>
-    );
-  }
-
-  if (!pushSupported()) {
-    return <p className="text-sm text-muted-foreground">Този браузър не поддържа push известия.</p>;
-  }
-
-  // Supported browser or installed app: enable and save on consent.
   return (
     <div className="space-y-3">
-      {state === "pending" && <p className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />Включване на известия…</p>}
       {state === "enabled" && <p className="text-primary">Известията са включени.</p>}
       {state === "denied" && <p className="text-sm text-muted-foreground">Известията са блокирани в настройките на браузъра.</p>}
-      {error && <p className="text-sm text-muted-foreground">{error}</p>}
-      {(state === "idle" || state === "error") && <Button variant="outline" onClick={() => void enable()}><Bell />Включи известия за час</Button>}
+      {state !== "enabled" && (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          {mode === "ios" ? <><Share />Инсталирай за известия (iOS)</> : <><Bell />Включи известия за час</>}
+        </Button>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="border-primary/40 sm:max-w-md">
+          <div className="mx-auto grid size-20 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+            <BellRing className="size-10" />
+          </div>
+          <DialogHeader className="text-center sm:text-center">
+            <DialogTitle className="font-display text-2xl">🔔 Включете известия за вашия час</DialogTitle>
+            <DialogDescription className="text-base">
+              Ще ви изпратим напомняне 1 час преди посещението, за да не го забравите.
+            </DialogDescription>
+          </DialogHeader>
+          {mode === "ios" ? (
+            <>
+              <ol className="space-y-3 text-left text-sm">
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><Share className="size-4" /></span>
+                  <span><span className="font-semibold">Стъпка 1:</span> Натиснете бутона Споделяне долу в Safari.</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><PlusSquare className="size-4" /></span>
+                  <span><span className="font-semibold">Стъпка 2:</span> Изберете „Добави към началния екран“ и отворете приложението от иконата.</span>
+                </li>
+              </ol>
+              <DialogFooter><Button className="w-full" onClick={() => setOpen(false)}>Разбрах</Button></DialogFooter>
+            </>
+          ) : (
+            <>
+              {state === "denied" && <p className="text-center text-sm text-muted-foreground">Известията са блокирани в настройките на браузъра.</p>}
+              {error && <p className="text-center text-sm text-destructive">{error}</p>}
+              <Button size="lg" className="h-14 w-full text-lg font-bold tracking-wide" disabled={state === "pending"} onClick={() => void enable()}>
+                {state === "pending" ? <><Loader2 className="animate-spin" />Включване…</> : <><Bell />ВКЛЮЧИ ИЗВЕСТИЯТА</>}
+              </Button>
+              <button className="text-sm text-muted-foreground underline-offset-4 hover:underline" onClick={() => setOpen(false)}>Не сега</button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
