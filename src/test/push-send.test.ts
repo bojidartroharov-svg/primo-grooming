@@ -32,7 +32,7 @@ describe("manual notification send", () => {
 
   it("sends the owner token and returns sent/failed counts on 200", async () => {
     const fetchFn = vi.fn().mockResolvedValue(responseOf(200, JSON.stringify({ sent: 2, failed: 0 })));
-    await expect(sendOwnerNotification(input, fetchFn as unknown as typeof fetch)).resolves.toEqual({ sent: 2, failed: 0 });
+    await expect(sendOwnerNotification(input, fetchFn as unknown as typeof fetch)).resolves.toEqual({ sent: 2, failed: 0, results: [] });
     const [, init] = fetchFn.mock.calls[0] as [string, RequestInit];
     expect(init.headers).toMatchObject({ Authorization: "Bearer owner-token" });
   });
