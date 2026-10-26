@@ -23,3 +23,14 @@ describe("key conversion", () => {
     expect(Array.from(urlBase64ToUint8Array(s))).toEqual(Array.from(bytes));
   });
 });
+
+import { cleanVapidSubject, describeDelivery } from "@/lib/push-schema";
+describe("Apple VAPID subject", () => {
+  it("strips spaces and angle brackets Apple rejects", () => {
+    expect(cleanVapidSubject("mailto: <owner@shop.bg>")).toBe("mailto:owner@shop.bg");
+  });
+  it("labels Apple acceptance and rejection", () => {
+    expect(describeDelivery({ ok: true, provider: "apple", status: 201, reason: null })).toBe("Apple (iPhone): прието ✓");
+    expect(describeDelivery({ ok: false, provider: "apple", status: 403, reason: "BadJwtToken" })).toBe("Apple (iPhone): отказано (403 BadJwtToken)");
+  });
+});

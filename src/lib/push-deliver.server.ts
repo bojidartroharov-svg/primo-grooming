@@ -1,21 +1,25 @@
 // Server-only: encrypts and delivers one Web Push message. Import dynamically inside handlers.
-import { isPushEndpoint } from "./push-schema";
+import { isPushEndpoint, cleanVapidSubject, pushProvider, type PushDelivery } from "./push-schema";
 
 type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 
 export async function deliverPush(sub: Sub, title: string, body: string): Promise<boolean> {
+  return (await deliverPushResult(sub, title, body)).ok;
+}
+
+export async function deliverPushResult(sub: Sub, title: string, body: string): Promise<PushDelivery> {
+  const provider = pushProvider(sub.endpoint);
   const publicKey = process.env["VAPID_PUBLIC_KEY"];
   const privateKey = process.env["VAPID_PRIVATE_KEY"];
-  // Apple rejects VAPID JWTs whose subject contains whitespace (e.g. "mailto: a@b").
-  const subject = process.env["VAPID_SUBJECT"]?.replace(/\s+/g, "");
-  if (!publicKey || !privateKey || !subject || !isPushEndpoint(sub.endpoint)) return false;
+  const subject = cleanVapidSubject(process.env["VAPID_SUBJECT"]);
+  if (!publicKey || !privateKey || !subject || !isPushEndpoint(sub.endpoint)) return { ok: false, provider, status: null, reason: "not configured" };
   try {
     const { buildPushPayload } = await import("@block65/webcrypto-web-push");
     const payload = await buildPushPayload({ data: JSON.stringify({ title, body }), options: { ttl: 3600 } }, {
       endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth },
     }, { publicKey, privateKey, subject });
     const res = await fetch(sub.endpoint, { ...payload, redirect: "manual", signal: AbortSignal.timeout(10000) });
-    if (res.ok) return true;
+    if (res.ok) return { ok: true, provider, status: res.status, reason: null };
     throw { statusCode: res.status, body: await res.text() };
   } catch (error) {
     const failure = typeof error === "object" && error !== null ? error as { statusCode?: unknown; body?: unknown } : {};
@@ -36,7 +40,9 @@ export async function deliverPush(sub: Sub, title: string, body: string): Promis
         console.error("Invalid push subscription cleanup failed");
       }
     }
-    return false;
+    let reason: string | null = null;
+    try { reason = (JSON.parse(body) as { reason?: string }).reason ?? null; } catch { /* plain-text body */ }
+    return { ok: false, provider, status: statusCode, reason };
   }
 }
 

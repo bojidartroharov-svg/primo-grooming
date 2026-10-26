@@ -28,21 +28,20 @@ export const Route = createFileRoute("/api/public/send-notification")({
       if (!publicKey || !privateKey || !subject) return Response.json({ error: "Известията още не са настроени." }, { status: 503 });
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { deliverPush } = await import("@/lib/push-deliver.server");
+        const { deliverPushResult } = await import("@/lib/push-deliver.server");
         const { data: subscriptions, error } = await supabaseAdmin.rpc("claim_push_delivery", { p_tenant: input.tenant_id, p_phone: input.phone_number });
         if (error) throw error;
-        let sent = 0;
-        let failed = 0;
-        for (const subscription of subscriptions ?? []) {
-          if (await deliverPush(subscription, tenant.name, input.message)) sent++; else failed++;
-        }
+        const results = [];
+        for (const subscription of subscriptions ?? []) results.push(await deliverPushResult(subscription, tenant.name, input.message));
+        const sent = results.filter(r => r.ok).length;
+        const failed = results.length - sent;
         if (!subscriptions?.length) {
           const { count } = await supabaseAdmin.from("push_subscriptions").select("id", { count: "exact", head: true })
             .eq("tenant_id", input.tenant_id).eq("phone_number", input.phone_number);
           if (count) return Response.json({ error: "Изчакайте 30 секунди преди да изпратите ново известие до този клиент." }, { status: 429 });
           return Response.json({ error: "Клиентът не е включил известия. Той трябва да натисне „Включи известия за час“ след като запази часа (на iPhone — първо да добави сайта на началния екран)." }, { status: 404 });
         }
-        return Response.json({ sent, failed }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ sent, failed, results }, { headers: { "Cache-Control": "no-store" } });
       } catch {
         return Response.json({ error: "Неуспешно изпращане на известието." }, { status: 502 });
       }
