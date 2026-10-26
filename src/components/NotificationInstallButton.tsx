@@ -29,8 +29,16 @@ export function NotificationInstallButton({ booking }: Props) {
     try {
       const result = await enableBookingPush(booking, getKey, savePush);
       setState(result);
-      if (result === "enabled") setOpen(false);
-    } catch { setState("error"); setError("Часът е запазен, но известията не бяха включени."); }
+      if (result === "enabled") {
+        setOpen(false);
+        window.alert("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!");
+      }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Часът е запазен, но известията не бяха включени.";
+      setState("error");
+      setError(message);
+      window.alert(`ГРЕШКА ПРИ ВКЛЮЧВАНЕ НА ИЗВЕСТИЯ: ${message}`);
+    }
   };
 
   if (mode === null) return null;

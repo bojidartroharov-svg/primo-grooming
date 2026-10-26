@@ -16,12 +16,14 @@ const booking = { booking_id: "146862d5-6af1-49a2-bee8-524fd5a02e84", tenant_id:
 describe("browser notification eligibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(enableBookingPush).mockResolvedValue("enabled");
+    vi.spyOn(window, "alert").mockImplementation(() => {});
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal("Notification", { permission: "default" });
     vi.stubGlobal("PushManager", class {});
     vi.stubGlobal("navigator", { userAgent: "Chrome Android", standalone: false, serviceWorker: {} });
   });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it("opens the modal and activates push when the main button is clicked", async () => {
     const view = render(<NotificationInstallButton booking={booking} />);
@@ -29,6 +31,15 @@ describe("browser notification eligibility", () => {
     expect(enableBookingPush).not.toHaveBeenCalled();
     fireEvent.click(btn);
     await waitFor(() => expect(enableBookingPush).toHaveBeenCalledWith(booking, expect.any(Function), expect.any(Function)));
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!"));
+  });
+
+  it("reports the save failure instead of a successful subscription", async () => {
+    vi.mocked(enableBookingPush).mockRejectedValue(new Error("Записът е отказан. Код: 42501"));
+    const view = render(<NotificationInstallButton booking={booking} />);
+    fireEvent.click(await view.findByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ }));
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("ГРЕШКА ПРИ ВКЛЮЧВАНЕ НА ИЗВЕСТИЯ: Записът е отказан. Код: 42501"));
+    expect(window.alert).not.toHaveBeenCalledWith("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!");
   });
 
   it("shows install steps on non-installed iPhone instead of activating push", async () => {
