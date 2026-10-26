@@ -57,6 +57,23 @@ describe("notification consent after booking", () => {
     expect(await enableBookingPush(booking, vi.fn().mockResolvedValue({ publicKey: "AQID" }), save)).toBe("enabled");
     expect(save).toHaveBeenCalledWith({ data: { ...booking, endpoint: subscription.endpoint, p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } });
   });
+  it("does not report enabled when the backend rejects persistence", async () => {
+    permission.mockResolvedValue("granted");
+    const { urlBase64ToUint8Array } = await import("@/lib/push");
+    const sub = {
+      endpoint: subscription.endpoint,
+      options: { applicationServerKey: urlBase64ToUint8Array("AQID").buffer },
+      getKey: (k: "p256dh" | "auth") => urlBase64ToUint8Array(subscription.keys[k]).buffer,
+    };
+    const showNotification = vi.fn();
+    const reg = { pushManager: { getSubscription: vi.fn().mockResolvedValue(sub) }, showNotification };
+    register.mockResolvedValue(reg);
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { register, ready: Promise.resolve(reg) } });
+    await expect(enableBookingPush(booking, vi.fn().mockResolvedValue({ publicKey: "AQID" }),
+      vi.fn().mockResolvedValue({ saved: false, error: "Записът е отказан. Код: 42501" })))
+      .rejects.toThrow("Записът е отказан. Код: 42501");
+    expect(showNotification).not.toHaveBeenCalled();
+  });
 });
 
 describe("iOS home-screen hint", () => {

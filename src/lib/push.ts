@@ -43,7 +43,7 @@ function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
 export async function enableBookingPush(
   booking: PushBooking,
   getKey: () => Promise<{ publicKey: string | null }> = getPushPublicKey,
-  save: (input: { data: PushBooking & { endpoint: string; p256dh: string; auth: string } }) => Promise<{ saved: boolean }> = savePushSubscription,
+  save: (input: { data: PushBooking & { endpoint: string; p256dh: string; auth: string } }) => Promise<{ saved: boolean; error?: string }> = savePushSubscription,
 ): Promise<PushState> {
   try {
     if (!pushSupported()) return "unsupported";
@@ -73,11 +73,12 @@ export async function enableBookingPush(
     const p256dh = bufferToBase64Url(sub.getKey("p256dh"));
     const auth = bufferToBase64Url(sub.getKey("auth"));
     if (!endpoint || !p256dh || !auth) throw new Error("Непълен push абонамент.");
-    await save({ data: { ...booking, endpoint, p256dh, auth } });
-    console.log("Успешно записан абонамент в Supabase:", sub);
+    const result = await save({ data: { ...booking, endpoint, p256dh, auth } });
+    if (!result.saved) throw new Error(result.error || "Записът на абонамента е неуспешен.");
+    console.log("Успешно записан абонамент в базата данни.");
     return "enabled";
   } catch (err) {
-    console.error("Грешка при запис:", err);
+    console.error("Включването на известията е неуспешно.");
     throw err;
   }
 }
