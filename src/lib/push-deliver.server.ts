@@ -8,18 +8,35 @@ export async function deliverPush(sub: Sub, title: string, body: string): Promis
   const privateKey = process.env["VAPID_PRIVATE_KEY"];
   const subject = process.env["VAPID_SUBJECT"];
   if (!publicKey || !privateKey || !subject || !isPushEndpoint(sub.endpoint)) return false;
-  const { buildPushPayload } = await import("@block65/webcrypto-web-push");
   try {
+    const { buildPushPayload } = await import("@block65/webcrypto-web-push");
     const payload = await buildPushPayload({ data: JSON.stringify({ title, body }), options: { ttl: 3600 } }, {
       endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth },
     }, { publicKey, privateKey, subject });
     const res = await fetch(sub.endpoint, { ...payload, redirect: "manual", signal: AbortSignal.timeout(10000) });
-    if (res.status === 404 || res.status === 410) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.from("push_subscriptions").delete().eq("id", sub.id);
+    if (res.ok) return true;
+    throw { statusCode: res.status, body: await res.text() };
+  } catch (error) {
+    const failure = typeof error === "object" && error !== null ? error as { statusCode?: unknown; body?: unknown } : {};
+    const statusCode = Number(failure.statusCode) || null;
+    // Provider responses may echo private subscription URLs or keys.
+    let body = typeof failure.body === "string" ? failure.body : "No provider response body";
+    for (const secret of [sub.endpoint, sub.p256dh, sub.auth, privateKey]) {
+      if (secret) body = body.split(secret).join("[redacted]");
     }
-    return res.ok;
-  } catch { return false; }
+    body = body.replace(/https?:\/\/\S+|Bearer\s+\S+|\+?\d{10,}/gi, "[redacted]").slice(0, 2048);
+    console.error("Web Push delivery failed", { statusCode, body });
+    if (statusCode === 404 || statusCode === 410) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { error: deleteError } = await supabaseAdmin.from("push_subscriptions").delete().eq("id", sub.id);
+        if (deleteError) console.error("Invalid push subscription cleanup failed", { code: deleteError.code });
+      } catch {
+        console.error("Invalid push subscription cleanup failed");
+      }
+    }
+    return false;
+  }
 }
 
 /** Reads a booking (and its shop name) privately from the shop database. */

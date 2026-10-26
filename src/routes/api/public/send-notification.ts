@@ -28,22 +28,13 @@ export const Route = createFileRoute("/api/public/send-notification")({
       if (!publicKey || !privateKey || !subject) return Response.json({ error: "Известията още не са настроени." }, { status: 503 });
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { buildPushPayload } = await import("@block65/webcrypto-web-push");
-        const { isPushEndpoint } = await import("@/lib/push-schema");
+        const { deliverPush } = await import("@/lib/push-deliver.server");
         const { data: subscriptions, error } = await supabaseAdmin.rpc("claim_push_delivery", { p_tenant: input.tenant_id, p_phone: input.phone_number });
         if (error) throw error;
         let sent = 0;
         let failed = 0;
         for (const subscription of subscriptions ?? []) {
-          if (!isPushEndpoint(subscription.endpoint)) { failed++; continue; }
-          try {
-            const payload = await buildPushPayload({ data: JSON.stringify({ title: tenant.name, body: input.message }), options: { ttl: 3600 } }, {
-              endpoint: subscription.endpoint, expirationTime: null, keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-            }, { publicKey, privateKey, subject });
-            const result = await fetch(subscription.endpoint, { ...payload, redirect: "manual", signal: AbortSignal.timeout(10000) });
-            if (result.status === 404 || result.status === 410) await supabaseAdmin.from("push_subscriptions").delete().eq("id", subscription.id);
-            if (result.ok) sent++; else failed++;
-          } catch { failed++; }
+          if (await deliverPush(subscription, tenant.name, input.message)) sent++; else failed++;
         }
         if (!subscriptions?.length) {
           const { count } = await supabaseAdmin.from("push_subscriptions").select("id", { count: "exact", head: true })
