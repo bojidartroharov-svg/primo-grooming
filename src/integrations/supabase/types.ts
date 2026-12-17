@@ -30,6 +30,7 @@ export type Database = {
           start_time: string | null
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           booking_id: string
