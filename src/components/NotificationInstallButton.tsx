@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { enableBookingPush, isIOSNotStandalone, pushSupported, type PushBooking, type PushState } from "@/lib/push";
 import { getPushPublicKey, savePushSubscription } from "@/lib/push.functions";
+import { bookingManifestUrl } from "@/lib/app-manifest";
+import { toast } from "sonner";
 
 type Props = { booking: PushBooking };
 
@@ -20,6 +22,11 @@ export function NotificationInstallButton({ booking }: Props) {
   useEffect(() => {
     const m = isIOSNotStandalone() ? "ios" : pushSupported() ? "push" : "unsupported";
     setMode(m);
+    if (m === "ios") {
+      // The app added to the Home Screen will open on this booking, where reminders can be switched on.
+      const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+      if (link) link.href = bookingManifestUrl(booking.booking_id, booking.tenant_id);
+    }
     if (m !== "unsupported") setOpen(true);
   }, []);
 
@@ -31,13 +38,12 @@ export function NotificationInstallButton({ booking }: Props) {
       setState(result);
       if (result === "enabled") {
         setOpen(false);
-        window.alert("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!");
+        toast.success("Напомнянията са включени.");
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Часът е запазен, но известията не бяха включени.";
       setState("error");
       setError(message);
-      window.alert(`ГРЕШКА ПРИ ВКЛЮЧВАНЕ НА ИЗВЕСТИЯ: ${message}`);
     }
   };
 
@@ -61,7 +67,9 @@ export function NotificationInstallButton({ booking }: Props) {
           <DialogHeader className="text-center sm:text-center">
             <DialogTitle className="font-display text-2xl">🔔 Включете известия за вашия час</DialogTitle>
             <DialogDescription className="text-base">
-              Ще ви изпратим напомняне 1 час преди посещението, за да не го забравите.
+              {mode === "ios"
+                ? "На iPhone напомнянията идват чрез приложението Primo. Инсталира се за 10 секунди, без App Store."
+                : "Ще ви изпратим напомняне ден преди и 1 час преди посещението, за да не го забравите."}
             </DialogDescription>
           </DialogHeader>
           {mode === "ios" ? (
@@ -73,7 +81,11 @@ export function NotificationInstallButton({ booking }: Props) {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><PlusSquare className="size-4" /></span>
-                  <span><span className="font-semibold">Стъпка 2:</span> Изберете „Добави към началния екран“ и отворете приложението от иконата.</span>
+                  <span><span className="font-semibold">Стъпка 2:</span> Изберете „Добави към началния екран“ → „Добави“.</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted"><Bell className="size-4" /></span>
+                  <span><span className="font-semibold">Стъпка 3:</span> Отворете Primo от иконата и натиснете „Включи напомнянията“.</span>
                 </li>
               </ol>
               <DialogFooter><Button className="w-full" onClick={() => setOpen(false)}>Разбрах</Button></DialogFooter>

@@ -17,6 +17,8 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
+import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
+import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicSendNotificationRouteImport } from './routes/api/public/send-notification'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
@@ -61,6 +63,16 @@ const BookSlugRoute = BookSlugRouteImport.update({
   path: '/book/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyBookingIdRoute = MyBookingIdRouteImport.update({
+  id: '/my-booking/$id',
+  path: '/my-booking/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
+  id: '/api/public/manifest',
+  path: '/api/public/manifest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSendNotificationRoute =
   ApiPublicSendNotificationRouteImport.update({
     id: '/api/public/send-notification',
@@ -87,7 +99,9 @@ export interface FileRoutesByFullPath {
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/my-booking/$id': typeof MyBookingIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -100,7 +114,9 @@ export interface FileRoutesByTo {
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/my-booking/$id': typeof MyBookingIdRoute
   '/admin': typeof AdminIndexRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -114,7 +130,9 @@ export interface FileRoutesById {
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/my-booking/$id': typeof MyBookingIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -129,7 +147,9 @@ export interface FileRouteTypes {
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/my-booking/$id'
     | '/admin/'
+    | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -142,7 +162,9 @@ export interface FileRouteTypes {
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/my-booking/$id'
     | '/admin'
+    | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -155,7 +177,9 @@ export interface FileRouteTypes {
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/my-booking/$id'
     | '/admin/'
+    | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -169,7 +193,9 @@ export interface RootRouteChildren {
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
+  MyBookingIdRoute: typeof MyBookingIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicSendNotificationRoute: typeof ApiPublicSendNotificationRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
@@ -233,6 +259,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BookSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my-booking/$id': {
+      id: '/my-booking/$id'
+      path: '/my-booking/$id'
+      fullPath: '/my-booking/$id'
+      preLoaderRoute: typeof MyBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/manifest': {
+      id: '/api/public/manifest'
+      path: '/api/public/manifest'
+      fullPath: '/api/public/manifest'
+      preLoaderRoute: typeof ApiPublicManifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/send-notification': {
       id: '/api/public/send-notification'
       path: '/api/public/send-notification'
@@ -265,7 +305,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,
+  MyBookingIdRoute: MyBookingIdRoute,
   AdminIndexRoute: AdminIndexRoute,
+  ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicSendNotificationRoute: ApiPublicSendNotificationRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,

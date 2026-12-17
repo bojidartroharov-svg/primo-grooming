@@ -6,7 +6,8 @@ self.addEventListener("push", event => {
   try { payload = event.data?.json() ?? {}; } catch { payload = { body: event.data?.text() }; }
   event.waitUntil(self.registration.showNotification(payload.title || "Primo — Резервация", {
     body: payload.body || "Имате ново известие за резервацията си.",
-    icon: "/favicon.ico",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
     data: { url: "/" },
   }));
 });

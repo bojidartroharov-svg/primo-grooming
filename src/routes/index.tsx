@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { Home as HomeIcon, LayoutDashboard, MapPin, Navigation, Scissors, Search, Store, Phone } from "lucide-react";
 import { distanceMeters, fetchTenants, formatDistance, serverPrefetch } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { openStatus } from "@/lib/slots";
 
 function OpenBadge({ week }: { week: Parameters<typeof openStatus>[0] }) {
@@ -154,6 +155,7 @@ function Home() {
         ))}
       </div>
       <footer className="mx-auto mt-10 max-w-xl border-t border-border px-4 pt-6 text-center">
+        <InstallAppButton className="mb-6" />
         <p className="text-sm text-muted-foreground">Имаш бръснарница?</p>
         <Link to="/register-shop" className="mt-2 inline-flex font-display text-sm font-bold text-primary">Регистрирай салон →</Link>
         <Link to="/pricing" className="mt-2 block text-xs font-semibold text-muted-foreground hover:text-primary">Цени и планове</Link>

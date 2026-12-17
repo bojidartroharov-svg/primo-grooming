@@ -3,6 +3,7 @@ import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { NotificationInstallButton } from "@/components/NotificationInstallButton";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -160,6 +161,7 @@ function BookingPage() {
           <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
           <p className="mt-2 text-muted-foreground">{date.split("-").reverse().join(".")} в {time} ч.{bookedWith && <> при <b className="text-foreground">{bookedWith}</b></>}. Очакваме те, {name}.</p>
           {book.data && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
+          <InstallAppButton className="mt-4" />
           <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
       </div>

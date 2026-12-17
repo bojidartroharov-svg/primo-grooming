@@ -31,15 +31,17 @@ describe("browser notification eligibility", () => {
     expect(enableBookingPush).not.toHaveBeenCalled();
     fireEvent.click(btn);
     await waitFor(() => expect(enableBookingPush).toHaveBeenCalledWith(booking, expect.any(Function), expect.any(Function)));
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!"));
+    await waitFor(() => expect(view.getByText("Известията са включени.")).toBeTruthy());
+    expect(window.alert).not.toHaveBeenCalled(); // no debug pop-ups for clients
   });
 
   it("reports the save failure instead of a successful subscription", async () => {
     vi.mocked(enableBookingPush).mockRejectedValue(new Error("Записът е отказан. Код: 42501"));
     const view = render(<NotificationInstallButton booking={booking} />);
     fireEvent.click(await view.findByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ }));
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith("ГРЕШКА ПРИ ВКЛЮЧВАНЕ НА ИЗВЕСТИЯ: Записът е отказан. Код: 42501"));
-    expect(window.alert).not.toHaveBeenCalledWith("УСПЕШЕН ЗАПИС В БАЗАТА ДАННИ!");
+    await waitFor(() => expect(view.getByText("Записът е отказан. Код: 42501")).toBeTruthy());
+    expect(view.queryByText("Известията са включени.")).toBeNull();
+    expect(window.alert).not.toHaveBeenCalled();
   });
 
   it("shows install steps on non-installed iPhone instead of activating push", async () => {
