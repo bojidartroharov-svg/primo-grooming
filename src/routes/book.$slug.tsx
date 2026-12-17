@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { NotificationInstallButton } from "@/components/NotificationInstallButton";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
-import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
+import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, fetchShopPage, prefetch, todayStr } from "@/lib/supabase";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
@@ -41,6 +41,9 @@ export const Route = createFileRoute("/book/$slug")({
 });
 
 
+const ANY = "any";
+const WEEKDAYS = ["Неделя", "Понеделник", "Вторник", "Сряда", "Четвъртък", "Петък", "Събота"];
+
 function BookingPage() {
   const { slug } = Route.useParams();
   const initial = Route.useLoaderData();
@@ -55,6 +58,7 @@ function BookingPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [hp, setHp] = useState("");
+  const [bookedWith, setBookedWith] = useState("");
 
   const book = useMutation({
     mutationFn: async () => {
@@ -65,26 +69,32 @@ function BookingPage() {
       const cleanName = clean(name, MAX_NAME);
       if (!cleanName) throw new Error("Въведете име.");
       if (!phoneClean) throw new Error(PHONE_ERR);
+      // A chosen barber, or — for "any barber" — every free barber for that time, least busy first.
+      const candidates = staffId === ANY ? (slots.find((x) => x.time === time)?.staffIds ?? []) : [staffId];
+      if (candidates.length === 0) throw new Error("Този час вече е зает. Моля, изберете друг.");
       const bookingId = crypto.randomUUID();
-      const { error } = await supabase.from("appointments").insert({
-        id: bookingId,
-        tenant_id: tid,
-        service_id: serviceId,
-        staff_id: staffId,
-        client_name: cleanName,
-        client_phone: phoneClean,
-        start_time: sofiaToUtc(date, time),
-        status: "confirmed",
-      });
-      if (error) {
+      let booked: string | null = null;
+      for (const candidate of candidates) {
+        const { error } = await supabase.from("appointments").insert({
+          id: bookingId,
+          tenant_id: tid,
+          service_id: serviceId,
+          staff_id: candidate,
+          client_name: cleanName,
+          client_phone: phoneClean,
+          start_time: sofiaToUtc(date, time),
+          status: "confirmed",
+        });
+        if (!error) { booked = candidate; break; }
         // The database refuses overlapping bookings for the same barber (prevent_double_booking trigger).
-        if (/slot_taken/.test(error.message)) {
-          void busy.refetch();
-          setTime("");
-          throw new Error("Този час току-що беше зает. Моля, изберете друг.");
-        }
-        throw new Error(error.message);
+        if (!/slot_taken/.test(error.message)) throw new Error(error.message);
       }
+      if (!booked) {
+        void refetchBusy();
+        setTime("");
+        throw new Error("Този час току-що беше зает. Моля, изберете друг.");
+      }
+      setBookedWith(barbers.find((b) => String(b.id) === booked)?.name ?? "");
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
     },
@@ -93,30 +103,46 @@ function BookingPage() {
   const t = tenant.data;
   // Only barbers the salon pays for are bookable.
   const barbers = (staff.data ?? []).filter((x) => x.active !== false).slice(0, planOf(t?.plan_type).maxStaff);
+  const anyBarber = staffId === ANY;
   const barber = barbers.find((x) => String(x.id) === staffId);
-  const day = dayScheduleFor(date, barber?.schedule ?? t?.daily_schedule);
-  const dayOff = !day.active;
+  const scheduleOf = (b?: (typeof barbers)[number]) => b?.schedule ?? t?.daily_schedule;
+  const day = dayScheduleFor(date, scheduleOf(barber));
+  const dayOff = anyBarber ? barbers.every((b) => !dayScheduleFor(date, scheduleOf(b)).active) : !day.active;
   const service = services.data?.find((x) => String(x.id) === serviceId);
-  const busy = useQuery({
-    queryKey: ["busy", tid, staffId, date],
-    queryFn: () => tid ? fetchBusy(tid, staffId, date) : Promise.resolve([]),
-    enabled: !!tid && !!staffId && !dayOff,
+  // Busy times of the chosen barber, or of every barber for "any barber".
+  const busyFor = anyBarber ? barbers.map((b) => String(b.id)) : staffId ? [staffId] : [];
+  const busyQueries = useQueries({
+    queries: busyFor.map((id) => ({
+      queryKey: ["busy", tid, id, date],
+      queryFn: () => (tid ? fetchBusy(tid, id, date) : Promise.resolve([])),
+      enabled: !!tid && !dayOff,
+    })),
   });
+  const refetchBusy = () => busyQueries.forEach((q) => void q.refetch());
+  const busyKey = busyQueries.map((q) => q.dataUpdatedAt).join(",");
   const nowMin = sofiaParts().minutes;
-  const slots = useMemo(() => {
-    const common = {
-      duration: service?.duration_minutes ?? 30,
-      busy: busy.data ?? [],
-      minStart: date === todayStr() ? nowMin : -1,
-    };
-    return day.slots?.length
-      ? buildFixedSlots({ times: day.slots, ...common })
-      : buildSlots({ open: day.open_time, close: day.close_time, interval: 30, ...common });
+  const slots: SlotOption[] = useMemo(() => {
+    const duration = service?.duration_minutes ?? 30;
+    const minStart = date === todayStr() ? nowMin : -1;
+    if (anyBarber) {
+      return buildAnySlots(
+        barbers.map((b, i) => ({ id: String(b.id), day: dayScheduleFor(date, scheduleOf(b)), busy: busyQueries[i]?.data ?? [] })),
+        duration,
+        minStart,
+      );
+    }
+    return daySlots(day, duration, busyQueries[0]?.data ?? [], minStart).map((x) => ({ ...x, staffIds: x.available ? [staffId] : [] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day.open_time, day.close_time, day.slots?.join(","), service, busy.data, date]);
+  }, [anyBarber, staffId, day.open_time, day.close_time, day.active, day.slots?.join(","), service, busyKey, date, barbers.length]);
   useEffect(() => {
     if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
   }, [slots, time]);
+  const days = useMemo(() => nextDays(todayStr(), 14), []);
+  const dayClosed = (d: string) =>
+    barber ? !dayScheduleFor(d, scheduleOf(barber)).active
+      : barbers.length ? barbers.every((b) => !dayScheduleFor(d, scheduleOf(b)).active)
+      : !dayScheduleFor(d, t?.daily_schedule).active;
+  const status = t ? openStatus(t.daily_schedule) : null;
 
   const phoneClean = normalizeBgPhone(phone);
   const phoneValid = phoneClean !== null;
@@ -132,7 +158,7 @@ function BookingPage() {
             <Check className="size-8" />
           </div>
           <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
-          <p className="mt-2 text-muted-foreground">{date} в {time} ч. Очакваме те, {name}.</p>
+          <p className="mt-2 text-muted-foreground">{date.split("-").reverse().join(".")} в {time} ч.{bookedWith && <> при <b className="text-foreground">{bookedWith}</b></>}. Очакваме те, {name}.</p>
           {book.data && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
           <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
@@ -143,6 +169,29 @@ function BookingPage() {
     <div className="min-h-screen pb-32">
       <AppHeader mode="client" tenantId={tid} />
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
+        {t && (
+          <section className="rounded-2xl border border-border bg-card p-4">
+            {(t.address ?? t.city) && <p className="flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{t.address ?? t.city}</p>}
+            {status && <p className={`mt-2 text-sm font-semibold ${status.open ? "text-primary" : "text-muted-foreground"}`}>{status.text}</p>}
+            <details className="group mt-2">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-primary">
+                Работно време <ChevronDown className="size-4 transition group-open:rotate-180" />
+              </summary>
+              <ul className="mt-2 space-y-1 text-sm">
+                {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
+                  const b = dayBounds(t.daily_schedule, wd);
+                  const isToday = wd === sofiaParts().weekday;
+                  return (
+                    <li key={wd} className={`flex justify-between ${isToday ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                      <span>{WEEKDAYS[wd]}</span><span>{b ? `${toHHMM(b[0])} – ${toHHMM(b[1])}` : "Почивен ден"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          </section>
+        )}
+
         <section>
           <h2 className="section-title">1. Услуга</h2>
           {tenant.error && <p className="text-destructive">Бръснарницата не е намерена.</p>}
@@ -164,6 +213,15 @@ function BookingPage() {
         <section>
           <h2 className="section-title">2. Бръснар</h2>
           <div className="grid gap-2 sm:grid-cols-2">
+            {barbers.length > 1 && (
+              <button onClick={() => setStaffId(ANY)} className="choice !items-start gap-3 text-left" data-active={anyBarber}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><Users className="size-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Без предпочитание</span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">Първият свободен бръснар — най-много свободни часове</span>
+                </span>
+              </button>
+            )}
             {barbers.map((b) => (
               <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice !items-start gap-3 text-left" data-active={staffId === String(b.id)}>
                 <StaffAvatar name={b.name} url={b.avatar_url} />
@@ -178,7 +236,23 @@ function BookingPage() {
 
         <section>
           <h2 className="section-title">3. Дата и час</h2>
-          <input type="date" className="field" value={date} min={todayStr()} onChange={(e) => setDate(e.target.value)} />
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="listbox" aria-label="Дата">
+            {days.map((d) => {
+              const closed = dayClosed(d.date);
+              return (
+                <button key={d.date} role="option" aria-selected={date === d.date} onClick={() => setDate(d.date)}
+                  className="slot !flex !h-auto min-w-[3.75rem] shrink-0 !flex-col !items-center !gap-0 !rounded-2xl !py-2" data-active={date === d.date} style={closed ? { opacity: 0.45 } : undefined}>
+                  <span className="text-xs">{d.label}</span>
+                  <span className="font-display text-lg font-bold leading-tight">{d.day}</span>
+                  {closed && <span className="text-[10px]">почива</span>}
+                </button>
+              );
+            })}
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+            Друга дата:
+            <input type="date" className="field !h-9 !w-auto !text-sm" value={date} min={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          </label>
           {dayOff ? (
             <p className="mt-3 rounded-xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
           ) : !serviceId || !staffId ? (

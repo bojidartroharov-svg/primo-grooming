@@ -4,10 +4,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { Home as HomeIcon, LayoutDashboard, MapPin, Navigation, Scissors, Search, Store, Phone } from "lucide-react";
 import { distanceMeters, fetchTenants, formatDistance, serverPrefetch } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
-import { isOpenNow } from "@/lib/slots";
+import { openStatus } from "@/lib/slots";
 
-function OpenBadge({ week }: { week: Parameters<typeof isOpenNow>[0] }) {
-  return isOpenNow(week) ? <span className="status-open">Отворено</span> : <span className="status-closed">Затворено</span>;
+function OpenBadge({ week }: { week: Parameters<typeof openStatus>[0] }) {
+  const s = openStatus(week);
+  return s.open ? <span className="status-open">{s.text}</span> : <span className="status-closed">Затворено</span>;
 }
 
 const ShopMap = lazy(() => import("@/components/ShopMap"));
