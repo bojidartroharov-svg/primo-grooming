@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { toE164 } from "./phone";
 
 export function normalizePushPhone(phone: string) {
-  const compact = phone.replace(/\s+/g, "");
-  if (!/^(\+359|0)8[7-9]\d{7}$/.test(compact)) throw new Error("Невалиден телефонен номер.");
-  return compact.startsWith("0") ? `+359${compact.slice(1)}` : compact;
+  const e164 = toE164(phone);
+  if (!e164) throw new Error("Невалиден телефонен номер.");
+  return e164;
 }
 
 export function isPushEndpoint(value: string) {

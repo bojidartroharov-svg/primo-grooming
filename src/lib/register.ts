@@ -1,4 +1,5 @@
 import { DEFAULT_WEEK, type WeekSchedule } from "./slots";
+import { isBgPhone, PHONE_ERR } from "./phone";
 
 const BG: Record<string, string> = {
   а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m",
@@ -36,7 +37,7 @@ export function validateRegister(f: RegisterInput): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.name.trim()) e["name"] = "Въведете име на салона.";
   if (!f.city.trim()) e["city"] = "Въведете град.";
-  if (!PHONE_RE.test(f.phone.replace(/\s+/g, ""))) e["phone"] = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
+  if (!isBgPhone(f.phone)) e["phone"] = PHONE_ERR;
   if (!f.address.trim()) e["address"] = "Въведете адрес.";
   const lat = Number(f.lat), lng = Number(f.lng);
   if (f.lat === "" || f.lng === "" || Number.isNaN(lat) || Number.isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
@@ -53,7 +54,6 @@ export function validateRegister(f: RegisterInput): Record<string, string> {
   return e;
 }
 
-export const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Field + message for a failed sign-up, so the owner knows exactly what to fix. */

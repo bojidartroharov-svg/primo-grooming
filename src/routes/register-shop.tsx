@@ -7,6 +7,7 @@ import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId 
 import { toast } from "sonner";
 import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
 
+import { normalizeBgPhone } from "@/lib/phone";
 import { REGISTER_SCHEDULE, registerErrorMessage, slugify, validateRegister, type RegisterInput } from "@/lib/register";
 
 class RegisterError extends Error {
@@ -63,7 +64,7 @@ function RegisterPage() {
           p_image_url: blank(f.image),
           p_google_reviews_url: blank(f.reviews),
           p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
-          p_phone: f.phone.replace(/\s+/g, ""),
+          p_phone: normalizeBgPhone(f.phone) ?? f.phone.trim(),
           p_daily_schedule: REGISTER_SCHEDULE,
         };
         const { data: auth, error: authErr } = await supabase.auth.signUp({
@@ -165,7 +166,7 @@ function RegisterPage() {
           <label className="block space-y-1"><span className="eyebrow">Град *</span>
             <input className="field" value={f.city} maxLength={60} placeholder="София" onChange={set("city")} /><Err k="city" /></label>
           <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона *</span>
-            <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={f.phone} maxLength={16} onChange={set("phone")} /><Err k="phone" /></label>
+            <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={f.phone} maxLength={20} onChange={set("phone")} /><Err k="phone" /></label>
           <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
             <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} /><Err k="address" /></label>
         </section>

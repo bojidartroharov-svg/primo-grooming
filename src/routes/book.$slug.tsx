@@ -8,6 +8,7 @@ import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, fetchShopPage, prefetch, todayStr } from "@/lib/supabase";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
+import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
 
@@ -39,8 +40,6 @@ export const Route = createFileRoute("/book/$slug")({
   component: BookingPage,
 });
 
-const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
-const PHONE_ERR = "Моля, въведете валиден български телефонен номер (напр. 0888123456).";
 
 function BookingPage() {
   const { slug } = Route.useParams();
@@ -65,7 +64,7 @@ function BookingPage() {
       if (left > 0) throw new Error(`Моля, изчакайте ${Math.ceil(left / 1000)} сек. преди нова резервация.`);
       const cleanName = clean(name, MAX_NAME);
       if (!cleanName) throw new Error("Въведете име.");
-      if (!PHONE_RE.test(phone.replace(/\s+/g, ""))) throw new Error(PHONE_ERR);
+      if (!phoneClean) throw new Error(PHONE_ERR);
       const bookingId = crypto.randomUUID();
       const { error } = await supabase.from("appointments").insert({
         id: bookingId,
@@ -119,8 +118,8 @@ function BookingPage() {
     if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
   }, [slots, time]);
 
-  const phoneClean = phone.replace(/\s+/g, "");
-  const phoneValid = PHONE_RE.test(phoneClean);
+  const phoneClean = normalizeBgPhone(phone);
+  const phoneValid = phoneClean !== null;
   const [phoneTouched, setPhoneTouched] = useState(false);
   const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
@@ -197,9 +196,9 @@ function BookingPage() {
         <section className="space-y-3">
           <h2 className="section-title">4. Твоите данни</h2>
           <input className="field" placeholder="Твоето име" autoComplete="name" value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />
-          <input className="field" type="tel" inputMode="tel" autoComplete="tel" placeholder="Телефон, напр. 088 812 3456" value={phone} maxLength={16} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
+          <input className="field" type="tel" inputMode="tel" autoComplete="tel" placeholder="Телефон, напр. 088 812 3456" value={phone} maxLength={20} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
           <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
-          {(phoneTouched || phone.length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
+          {(phoneTouched || phone.replace(/\D/g, "").length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
           {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
         </section>
       </main>
