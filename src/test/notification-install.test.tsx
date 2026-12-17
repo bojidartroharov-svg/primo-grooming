@@ -47,6 +47,9 @@ describe("browser notification eligibility", () => {
   it("shows install steps on non-installed iPhone instead of activating push", async () => {
     vi.stubGlobal("navigator", { userAgent: "iPhone Safari", standalone: false, serviceWorker: {} });
     const view = render(<NotificationInstallButton booking={booking} />);
+    // Not pushed in the client's face: the steps open from the button.
+    expect(view.queryByText(/Добави към началния екран/)).toBeNull();
+    fireEvent.click(await view.findByRole("button", { name: /Инсталирай за известия/ }));
     await view.findByText(/Добави към началния екран/);
     expect(view.queryByRole("button", { name: /ВКЛЮЧИ ИЗВЕСТИЯТА/ })).toBeNull();
     expect(enableBookingPush).not.toHaveBeenCalled();

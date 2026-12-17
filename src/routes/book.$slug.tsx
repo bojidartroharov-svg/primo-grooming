@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { NotificationInstallButton } from "@/components/NotificationInstallButton";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { calendarFileUrl, googleCalendarUrl } from "@/lib/calendar";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -60,6 +61,7 @@ function BookingPage() {
   const [phone, setPhone] = useState("");
   const [hp, setHp] = useState("");
   const [bookedWith, setBookedWith] = useState("");
+  const [bookedStaffId, setBookedStaffId] = useState("");
 
   const book = useMutation({
     mutationFn: async () => {
@@ -96,6 +98,7 @@ function BookingPage() {
         throw new Error("Този час току-що беше зает. Моля, изберете друг.");
       }
       setBookedWith(barbers.find((b) => String(b.id) === booked)?.name ?? "");
+      setBookedStaffId(booked);
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
     },
@@ -160,6 +163,18 @@ function BookingPage() {
           </div>
           <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
           <p className="mt-2 text-muted-foreground">{date.split("-").reverse().join(".")} в {time} ч.{bookedWith && <> при <b className="text-foreground">{bookedWith}</b></>}. Очакваме те, {name}.</p>
+          {t && service && (
+            <div className="mt-6 grid gap-2">
+              <a className="btn-primary w-full gap-2" href={calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId })}>
+                <CalendarPlus className="size-5" />Добави в календара
+              </a>
+              <a className="text-sm font-semibold text-primary" target="_blank" rel="noreferrer"
+                href={googleCalendarUrl({ start: new Date(sofiaToUtc(date, time)), minutes: service.duration_minutes, shop: t.name, service: service.name, barber: bookedWith, address: t.address ?? t.city ?? undefined })}>
+                или в Google Календар
+              </a>
+              <p className="text-xs text-muted-foreground">Телефонът ще ти напомни ден преди и 1 час преди часа.</p>
+            </div>
+          )}
           {book.data && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
           <InstallAppButton className="mt-4" />
           <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>

@@ -18,6 +18,7 @@ import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
+import { Route as ApiPublicCalendarRouteImport } from './routes/api/public/calendar'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicSendNotificationRouteImport } from './routes/api/public/send-notification'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
@@ -68,6 +69,11 @@ const MyBookingIdRoute = MyBookingIdRouteImport.update({
   path: '/my-booking/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCalendarRoute = ApiPublicCalendarRouteImport.update({
+  id: '/api/public/calendar',
+  path: '/api/public/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
   id: '/api/public/manifest',
   path: '/api/public/manifest',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/admin': typeof AdminIndexRoute
+  '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/book/$slug'
     | '/my-booking/$id'
     | '/admin/'
+    | '/api/public/calendar'
     | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/book/$slug'
     | '/my-booking/$id'
     | '/admin'
+    | '/api/public/calendar'
     | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/book/$slug'
     | '/my-booking/$id'
     | '/admin/'
+    | '/api/public/calendar'
     | '/api/public/manifest'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   BookSlugRoute: typeof BookSlugRoute
   MyBookingIdRoute: typeof MyBookingIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  ApiPublicCalendarRoute: typeof ApiPublicCalendarRoute
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicSendNotificationRoute: typeof ApiPublicSendNotificationRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -266,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyBookingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/calendar': {
+      id: '/api/public/calendar'
+      path: '/api/public/calendar'
+      fullPath: '/api/public/calendar'
+      preLoaderRoute: typeof ApiPublicCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/manifest': {
       id: '/api/public/manifest'
       path: '/api/public/manifest'
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookSlugRoute: BookSlugRoute,
   MyBookingIdRoute: MyBookingIdRoute,
   AdminIndexRoute: AdminIndexRoute,
+  ApiPublicCalendarRoute: ApiPublicCalendarRoute,
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicSendNotificationRoute: ApiPublicSendNotificationRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,

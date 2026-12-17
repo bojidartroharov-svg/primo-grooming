@@ -27,7 +27,8 @@ export function NotificationInstallButton({ booking }: Props) {
       const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
       if (link) link.href = bookingManifestUrl(booking.booking_id, booking.tenant_id);
     }
-    if (m !== "unsupported") setOpen(true);
+    // On iPhone the calendar button above is the quick option; the install steps open only on request.
+    if (m === "push") setOpen(true);
   }, []);
 
   const enable = async () => {
