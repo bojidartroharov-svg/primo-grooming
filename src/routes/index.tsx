@@ -27,7 +27,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { data: tenants, error, isLoading } = useQuery({ queryKey: ["tenants"], queryFn: fetchTenants });
+  const { data: tenants, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["tenants"], queryFn: fetchTenants, retry: false });
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<[number, number] | null>(null);
   const [geo, setGeo] = useState<"pending" | "ok" | "denied">("pending");
@@ -99,7 +99,15 @@ function Home() {
           )}
         </div>
 
-        {error && <p className="text-destructive">{(error as Error).message}</p>}
+        {error && (
+          <div role="alert" className="rounded-2xl border border-destructive/40 bg-card p-5">
+            <p className="font-semibold">Бръснарниците не могат да се заредят в момента.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Връзката със салоните е недостъпна. Това не означава, че няма регистрирани бръснарници.</p>
+            <button className="btn-primary mt-4 w-full" disabled={isFetching} onClick={() => void refetch()}>
+              {isFetching ? "Опитваме отново…" : "Опитай отново"}
+            </button>
+          </div>
+        )}
         {!error && tenants && shops.length === 0 && (
           <p className="rounded-2xl bg-card p-5 text-center text-sm text-muted-foreground">
             {q ? `Няма резултати за „${q}“.` : "Няма бръснарници с координати."}

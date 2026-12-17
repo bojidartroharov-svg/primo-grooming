@@ -36,7 +36,7 @@ export const fetchTenant = (id: string = TENANT_ID) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("id", id).single());
 export const fetchTenantBySlug = (slug: string) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("slug", slug).single());
-export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").eq("subscription_status", "active").order("name"));
+export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").eq("subscription_status", "active").order("name").abortSignal(AbortSignal.timeout(8000)));
 export const fetchServices = (tenantId: string = TENANT_ID) =>
   unwrap<Service[]>(supabase.from("services").select("*").eq("tenant_id", tenantId).order("name"));
 export const fetchStaff = (tenantId: string = TENANT_ID) =>
