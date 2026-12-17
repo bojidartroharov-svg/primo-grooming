@@ -79,7 +79,15 @@ function BookingPage() {
         start_time: sofiaToUtc(date, time),
         status: "confirmed",
       });
-      if (error) throw new Error(error.message);
+      if (error) {
+        // The database refuses overlapping bookings for the same barber (prevent_double_booking trigger).
+        if (/slot_taken/.test(error.message)) {
+          void busy.refetch();
+          setTime("");
+          throw new Error("Този час току-що беше зает. Моля, изберете друг.");
+        }
+        throw new Error(error.message);
+      }
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
     },
