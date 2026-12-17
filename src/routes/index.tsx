@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Home as HomeIcon, LayoutDashboard, MapPin, Navigation, Scissors, Search, Store, Phone } from "lucide-react";
-import { distanceMeters, fetchTenants, formatDistance } from "@/lib/supabase";
+import { distanceMeters, fetchTenants, formatDistance, serverPrefetch } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
 import { isOpenNow } from "@/lib/slots";
 
@@ -13,6 +13,7 @@ function OpenBadge({ week }: { week: Parameters<typeof isOpenNow>[0] }) {
 const ShopMap = lazy(() => import("@/components/ShopMap"));
 
 export const Route = createFileRoute("/")({
+  loader: async () => ({ tenants: await serverPrefetch(fetchTenants) }),
   head: () => ({
     meta: [
       { title: "Намери бръснарница близо до теб" },
@@ -27,7 +28,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { data: tenants, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["tenants"], queryFn: fetchTenants, retry: false });
+  const initial = Route.useLoaderData();
+  const { data: tenants, error, isLoading, isFetching, refetch } = useQuery({
+    queryKey: ["tenants"], queryFn: fetchTenants, retry: false, initialData: initial.tenants ?? undefined,
+  });
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<[number, number] | null>(null);
   const [geo, setGeo] = useState<"pending" | "ok" | "denied">("pending");

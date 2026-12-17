@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { sofiaDayRange, sofiaParts, todaySofia } from "./time";
 
 export const SUPABASE_URL = "https://yzhkemedbnaozsxfycog.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_FwIKy7kfTn9f0cAJi32gkQ_Go0D727p";
@@ -52,18 +53,11 @@ export function formatDistance(m: number) {
   return m < 1000 ? `на ${Math.round(m / 10) * 10} метра от вас` : `на ${(m / 1000).toFixed(1)} км от вас`;
 }
 
-export function dayRange(date: string) {
-  const start = new Date(`${date}T00:00:00`);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { start: start.toISOString(), end: end.toISOString() };
-}
+/** UTC bounds of a Sofia calendar day (shops are in Bulgaria, whatever the device time zone). */
+export const dayRange = (date: string) => sofiaDayRange(date);
 
-export function todayStr() {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+/** Today's date in Sofia. */
+export const todayStr = () => todaySofia();
 
 export function fetchAppointments(date: string, staffId: string, tenantId: string) {
   const { start, end } = dayRange(date);
@@ -78,7 +72,8 @@ export function fetchAppointments(date: string, staffId: string, tenantId: strin
   return unwrap<Appointment[]>(q as never);
 }
 
-export const formatBGN = (n: number) => `${Number(n).toFixed(2)} лв.`;
+/** Prices are in euro (Bulgaria uses the euro since 1 Jan 2026). The column is still named price_bgn. */
+export const formatPrice = (n: number) => `€${Number(n).toFixed(2)}`;
 
 export async function fetchBusy(tenantId: string, staffId: string, date: string) {
   const { start, end } = dayRange(date);
@@ -86,8 +81,7 @@ export async function fetchBusy(tenantId: string, staffId: string, date: string)
     supabase.rpc("get_busy", { p_tenant: tenantId, p_staff: staffId, p_from: start, p_to: end }) as never,
   );
   return rows.map((r) => {
-    const d = new Date(r.start_time);
-    const s = d.getHours() * 60 + d.getMinutes();
+    const s = sofiaParts(r.start_time).minutes;
     return { start: s, end: s + (r.duration_minutes ?? 30) };
   });
 }
@@ -106,19 +100,49 @@ export async function isSuperAdmin() {
   return !error && data === true;
 }
 
+type PendingShop = { shop: Record<string, unknown>; plan: Record<string, unknown> | null; fromAccount: boolean };
+
+/** The shop saved at sign-up: this browser first, then the account itself (works on any device). */
+async function readPendingShop(): Promise<PendingShop | null> {
+  const raw = localStorage.getItem(PENDING_SHOP_KEY);
+  if (raw) {
+    const plan = localStorage.getItem("pending_shop_plan");
+    return { shop: JSON.parse(raw), plan: plan ? JSON.parse(plan) : null, fromAccount: false };
+  }
+  const { data } = await supabase.auth.getUser();
+  const meta = data.user?.user_metadata as { pending_shop?: Record<string, unknown>; pending_plan?: Record<string, unknown> } | undefined;
+  return meta?.pending_shop ? { shop: meta.pending_shop, plan: meta.pending_plan ?? null, fromAccount: true } : null;
+}
+
 /** Creates the shop saved during sign-up (when email confirmation delayed the session). */
 export async function finishPendingRegistration() {
   if (typeof window === "undefined") return false;
-  const raw = localStorage.getItem(PENDING_SHOP_KEY);
-  if (!raw) return false;
-  const { error } = await supabase.rpc("register_shop", JSON.parse(raw));
+  const pending = await readPendingShop();
+  if (!pending) return false;
+  const { error } = await supabase.rpc("register_shop", pending.shop);
   if (error) { console.error("Pending registration error:", error); return false; }
+  if (pending.plan) await supabase.rpc("set_my_plan", pending.plan);
   localStorage.removeItem(PENDING_SHOP_KEY);
-  const plan = localStorage.getItem("pending_shop_plan");
-  if (plan) { await supabase.rpc("set_my_plan", JSON.parse(plan)); localStorage.removeItem("pending_shop_plan"); }
+  localStorage.removeItem("pending_shop_plan");
+  await supabase.auth.updateUser({ data: { pending_shop: null, pending_plan: null } });
   return true;
 }
 
 export async function signOutOwner() {
   await supabase.auth.signOut();
+}
+
+/* ---------- Server-side first render ---------- */
+/**
+ * Runs a query during server rendering so the first HTML already contains the shops
+ * (fast first paint, and Google can read them). Never blocks the page for long:
+ * on timeout or error it returns null and the browser loads the data as before.
+ */
+export async function serverPrefetch<T>(load: () => Promise<T>, ms = 2500): Promise<T | null> {
+  if (typeof window !== "undefined") return null; // client navigations use the query cache
+  try {
+    return await Promise.race([load(), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+  } catch {
+    return null;
+  }
 }

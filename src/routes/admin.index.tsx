@@ -11,14 +11,15 @@ import { StaffAvatar } from "@/components/StaffAvatar";
 import { sendOwnerNotification } from "@/lib/push";
 import { describeDelivery } from "@/lib/push-schema";
 import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
+import { sofiaParts, sofiaTime } from "@/lib/time";
 import { loadOwner, type Owner } from "@/lib/owner";
 import {
-  fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatBGN, signOutOwner, supabase, todayStr,
+  fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatPrice, signOutOwner, supabase, todayStr,
 } from "@/lib/supabase";
 
 /** Hour rows 08–20 (extended to cover any booking), each with its appointments. */
 function hourRows(list: Appointment[]) {
-  const hourOf = (a: Appointment) => new Date(a.start_time).getHours();
+  const hourOf = (a: Appointment) => Math.floor(sofiaParts(a.start_time).minutes / 60);
   const hs = list.map(hourOf);
   const from = Math.min(8, ...hs), to = Math.max(20, ...hs);
   return Array.from({ length: to - from + 1 }, (_, i) => {
@@ -120,7 +121,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Необходим е вход.");
-      const time = new Date(a.start_time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
+      const time = sofiaTime(a.start_time);
       return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone, message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
     },
     onSuccess: ({ sent, results }) => {
@@ -188,7 +189,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                 <li key={a.id} className="card-appt" data-status={a.status}>
                   <div className="flex items-start gap-4">
                     <p className="font-display text-2xl font-bold tabular-nums">
-                      {new Date(a.start_time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" })}
+                      {sofiaTime(a.start_time)}
                     </p>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
@@ -199,7 +200,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                         <Phone className="size-3.5" />{a.client_phone}
                       </a>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        {a.services?.name} · <span className="text-foreground">{a.services ? formatBGN(a.services.price_bgn) : ""}</span> · {a.staff?.name}
+                        {a.services?.name} · <span className="text-foreground">{a.services ? formatPrice(a.services.price_bgn) : ""}</span> · {a.staff?.name}
                       </p>
                     </div>
                   </div>
@@ -395,7 +396,7 @@ function ServicesManager({ tenantId }: { tenantId: string }) {
           <div className="grid grid-cols-2 gap-2">
             <label className="block space-y-1"><span className="eyebrow">Минути *</span>
               <input className="field" inputMode="numeric" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} /></label>
-            <label className="block space-y-1"><span className="eyebrow">Цена (лв.) *</span>
+            <label className="block space-y-1"><span className="eyebrow">Цена (€) *</span>
               <input className="field" inputMode="decimal" placeholder="25" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
           </div>
           {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
@@ -416,7 +417,7 @@ function ServicesManager({ tenantId }: { tenantId: string }) {
               <p className="font-semibold">{s.name}</p>
               <p className="text-sm text-muted-foreground">{s.duration_minutes} мин</p>
             </div>
-            <span className="font-display font-bold text-primary">{formatBGN(s.price_bgn)}</span>
+            <span className="font-display font-bold text-primary">{formatPrice(s.price_bgn)}</span>
             <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
               onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, duration: String(s.duration_minutes), price: String(s.price_bgn) }); }}>
               <Pencil className="size-4" /></button>

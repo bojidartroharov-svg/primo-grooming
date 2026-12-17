@@ -1,3 +1,5 @@
+import { sofiaParts, weekdayOf } from "./time";
+
 export const toMin = (t: string) => {
   const [h, m] = t.slice(0, 5).split(":").map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
@@ -7,7 +9,7 @@ export const toHHMM = (m: number) =>
 
 /** working_days uses 1=Mon … 6=Sat, 0 or 7 = Sun. */
 export function isWorkingDay(date: string, workingDays: number[]) {
-  const d = new Date(`${date}T12:00:00`).getDay();
+  const d = weekdayOf(date);
   return workingDays.some((w) => w % 7 === d);
 }
 
@@ -46,7 +48,7 @@ export const DEFAULT_WEEK: WeekSchedule = {
 };
 
 export function dayScheduleFor(date: string, week: WeekSchedule | null | undefined): DaySchedule {
-  const d = String(new Date(`${date}T12:00:00`).getDay());
+  const d = String(weekdayOf(date));
   return week?.[d] ?? DEFAULT_WEEK[d]!;
 }
 
@@ -63,11 +65,11 @@ export function buildFixedSlots(opts: { times: string[]; duration: number; busy:
 /** All half-hour marks between 06:00 and 22:30 — the grid owners pick from. */
 export const HALF_HOURS = Array.from({ length: 34 }, (_, i) => toHHMM(360 + i * 30));
 
-/** Is the shop open at `now` according to its weekly schedule? */
+/** Is the shop open at `now` (Sofia time) according to its weekly schedule? */
 export function isOpenNow(week: WeekSchedule | null | undefined, now = new Date()) {
-  const d = week?.[String(now.getDay())] ?? DEFAULT_WEEK[String(now.getDay())]!;
+  const { weekday, minutes: m } = sofiaParts(now);
+  const d = week?.[String(weekday)] ?? DEFAULT_WEEK[String(weekday)]!;
   if (!d.active) return false;
-  const m = now.getHours() * 60 + now.getMinutes();
   const toM = (t: string) => { const [h, mm] = t.split(":").map(Number); return h! * 60 + (mm ?? 0); };
   const open = d.slots?.length ? toM([...d.slots].sort()[0]!) : toM(d.open_time);
   const close = d.slots?.length ? toM([...d.slots].sort().at(-1)!) + 30 : toM(d.close_time);

@@ -6,21 +6,38 @@ import { NotificationInstallButton } from "@/components/NotificationInstallButto
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
-import { fetchServices, fetchStaff, formatBGN, supabase, fetchTenantBySlug, fetchBusy, todayStr } from "@/lib/supabase";
+import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, serverPrefetch, todayStr } from "@/lib/supabase";
+import { sofiaParts, sofiaToUtc } from "@/lib/time";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
 
 export const Route = createFileRoute("/book/$slug")({
-  head: () => ({
-    meta: [
-      { title: "Запази час — Gentlemen's Barber Sofia" },
-      { name: "description", content: "Резервирай час за подстригване и бръснене в Gentlemen's Barber Sofia." },
-      { property: "og:title", content: "Запази час — Gentlemen's Barber Sofia" },
-      { property: "og:description", content: "Онлайн резервация за бръснарница в София." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  loader: async ({ params }) => {
+    const tenant = await serverPrefetch(() => fetchTenantBySlug(params.slug));
+    if (!tenant) return { tenant: null, services: null, staff: null };
+    const [services, staff] = await Promise.all([serverPrefetch(() => fetchServices(tenant.id)), serverPrefetch(() => fetchStaff(tenant.id))]);
+    return { tenant, services, staff };
+  },
+  head: ({ loaderData }) => {
+    const t = loaderData?.tenant;
+    const name = t?.name ?? "бръснарница";
+    const where = t?.address ?? t?.city ?? "";
+    const title = `Запази час — ${name}`;
+    const description = t
+      ? `Онлайн резервация в ${name}${where ? `, ${where}` : ""}. Избери услуга, бръснар и свободен час.`
+      : "Онлайн резервация за бръснарница. Избери услуга, бръснар и свободен час.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        ...(t?.image_url ? [{ property: "og:image", content: t.image_url }] : []),
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: BookingPage,
 });
 
@@ -29,10 +46,11 @@ const PHONE_ERR = "Моля, въведете валиден български 
 
 function BookingPage() {
   const { slug } = Route.useParams();
-  const tenant = useQuery({ queryKey: ["tenantSlug", slug], queryFn: () => fetchTenantBySlug(slug) });
+  const initial = Route.useLoaderData();
+  const tenant = useQuery({ queryKey: ["tenantSlug", slug], queryFn: () => fetchTenantBySlug(slug), initialData: initial.tenant ?? undefined });
   const tid = tenant.data?.id;
-  const services = useQuery({ queryKey: ["services", tid], queryFn: () => tid ? fetchServices(tid) : Promise.resolve([]), enabled: !!tid });
-  const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => tid ? fetchStaff(tid) : Promise.resolve([]), enabled: !!tid });
+  const services = useQuery({ queryKey: ["services", tid], queryFn: () => tid ? fetchServices(tid) : Promise.resolve([]), enabled: !!tid, initialData: initial.services ?? undefined });
+  const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => tid ? fetchStaff(tid) : Promise.resolve([]), enabled: !!tid, initialData: initial.staff ?? undefined });
   const [serviceId, setServiceId] = useState<string>("");
   const [staffId, setStaffId] = useState<string>("");
   const [date, setDate] = useState(todayStr());
@@ -58,7 +76,7 @@ function BookingPage() {
         staff_id: staffId,
         client_name: cleanName,
         client_phone: phoneClean,
-        start_time: new Date(`${date}T${time}:00`).toISOString(),
+        start_time: sofiaToUtc(date, time),
         status: "confirmed",
       });
       if (error) throw new Error(error.message);
@@ -79,12 +97,12 @@ function BookingPage() {
     queryFn: () => tid ? fetchBusy(tid, staffId, date) : Promise.resolve([]),
     enabled: !!tid && !!staffId && !dayOff,
   });
-  const now = new Date();
+  const nowMin = sofiaParts().minutes;
   const slots = useMemo(() => {
     const common = {
       duration: service?.duration_minutes ?? 30,
       busy: busy.data ?? [],
-      minStart: date === todayStr() ? now.getHours() * 60 + now.getMinutes() : -1,
+      minStart: date === todayStr() ? nowMin : -1,
     };
     return day.slots?.length
       ? buildFixedSlots({ times: day.slots, ...common })
@@ -132,7 +150,7 @@ function BookingPage() {
                   <p className="font-semibold">{s.name}</p>
                   <p className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" />{s.duration_minutes} мин</p>
                 </div>
-                <span className="font-display font-bold text-primary">{formatBGN(s.price_bgn)}</span>
+                <span className="font-display font-bold text-primary">{formatPrice(s.price_bgn)}</span>
               </button>
             ))}
           </div>
@@ -172,8 +190,8 @@ function BookingPage() {
 
         <section className="space-y-3">
           <h2 className="section-title">4. Твоите данни</h2>
-          <input className="field" placeholder="Име" value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />
-          <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} maxLength={16} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
+          <input className="field" placeholder="Твоето име" autoComplete="name" value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />
+          <input className="field" type="tel" inputMode="tel" autoComplete="tel" placeholder="Телефон, напр. 088 812 3456" value={phone} maxLength={16} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
           <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
           {(phoneTouched || phone.length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
           {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}

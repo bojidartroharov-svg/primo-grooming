@@ -7,8 +7,11 @@ import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId 
 import { toast } from "sonner";
 import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
 
-const REG_ERR = "Грешка при регистрация. Моля, проверете въведените данни или опитайте отново.";
-import { REGISTER_SCHEDULE, slugify, validateRegister, type RegisterInput } from "@/lib/register";
+import { REGISTER_SCHEDULE, registerErrorMessage, slugify, validateRegister, type RegisterInput } from "@/lib/register";
+
+class RegisterError extends Error {
+  constructor(message: string, readonly field?: string) { super(message); }
+}
 
 const PickMap = lazy(() => import("@/components/PickMap"));
 
@@ -66,12 +69,16 @@ function RegisterPage() {
         const { data: auth, error: authErr } = await supabase.auth.signUp({
           email: f.email.trim(),
           password: f.password,
-          options: { emailRedirectTo: `${window.location.origin}/admin/login` },
+          options: {
+            emailRedirectTo: `${window.location.origin}/admin/login`,
+            // Kept on the account too, so the shop is created even if the owner
+            // confirms the email on another device (e.g. the mail app on their phone).
+            data: { pending_shop: payload, pending_plan: { p_plan: plan, p_billing: billing } },
+          },
         });
-        if (authErr) {
-          if (/registered|exists/i.test(authErr.message)) throw new Error("Този имейл вече е регистриран. Влезте от страницата за вход.");
-          throw authErr;
-        }
+        if (authErr) throw authErr;
+        // Supabase answers an already-registered email with a user that has no identities.
+        if (auth.user && auth.user.identities?.length === 0) throw { code: "user_already_exists" };
         if (!auth.session) {
           localStorage.setItem(PENDING_SHOP_KEY, JSON.stringify(payload));
           localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ p_plan: plan, p_billing: billing }));
@@ -84,12 +91,16 @@ function RegisterPage() {
         return "done";
       } catch (err) {
         console.error("Registration error:", err);
-        const msg = (err as Error).message;
-        throw new Error(msg.startsWith("Този имейл") ? msg : REG_ERR);
+        const { field, message } = registerErrorMessage(err);
+        throw new RegisterError(message, field);
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenants"] }),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => {
+      const field = (e as RegisterError).field;
+      if (field) setErrors((prev) => ({ ...prev, [field]: e.message }));
+      toast.error(e.message);
+    },
   });
 
   const submit = (e: React.FormEvent) => {
@@ -154,7 +165,7 @@ function RegisterPage() {
           <label className="block space-y-1"><span className="eyebrow">Град *</span>
             <input className="field" value={f.city} maxLength={60} placeholder="София" onChange={set("city")} /><Err k="city" /></label>
           <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона *</span>
-            <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={f.phone} maxLength={16} onChange={set("phone")} /><Err k="phone" /></label>
+            <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={f.phone} maxLength={16} onChange={set("phone")} /><Err k="phone" /></label>
           <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
             <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} /><Err k="address" /></label>
         </section>

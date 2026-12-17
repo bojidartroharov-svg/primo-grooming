@@ -79,15 +79,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Gentlemen's Barber Sofia" },
-      { name: "description", content: "Онлайн резервации за Gentlemen's Barber Sofia." },
+      { title: "Бръснарници — онлайн резервации" },
+      { name: "description", content: "Намери бръснарница близо до теб и запиши час онлайн." },
       { name: "theme-color", content: "#0b0b0c" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { property: "og:title", content: "Gentlemen's Barber Sofia" },
-      { property: "og:description", content: "Онлайн резервации за бръснарница." },
+      { property: "og:title", content: "Бръснарници — онлайн резервации" },
+      { property: "og:description", content: "Намери бръснарница близо до теб и запиши час онлайн." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -97,6 +96,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://yzhkemedbnaozsxfycog.supabase.co" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" },
     ],
   }),

@@ -55,3 +55,25 @@ export function validateRegister(f: RegisterInput): Record<string, string> {
 
 export const PHONE_RE = /^(\+359|0)8[7-9]\d{7}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Field + message for a failed sign-up, so the owner knows exactly what to fix. */
+export function registerErrorMessage(err: unknown): { field?: string; message: string } {
+  const e = (err ?? {}) as { code?: string; message?: string; status?: number };
+  const code = e.code ?? "";
+  const msg = (e.message ?? "").toLowerCase();
+  if (code === "user_already_exists" || code === "email_exists" || /already (been )?registered|already exists/.test(msg))
+    return { field: "email", message: "Този имейл вече е регистриран. Влезте от страницата за вход." };
+  if (code === "email_address_invalid" || /email address .* is invalid|invalid email/.test(msg))
+    return { field: "email", message: "Този имейл не се приема. Използвайте реален адрес, на който получавате поща." };
+  if (code === "email_address_not_authorized")
+    return { field: "email", message: "В момента не можем да изпратим имейл до този адрес. Опитайте с друг или се свържете с нас." };
+  if (code === "weak_password" || /password/.test(msg))
+    return { field: "password", message: "Паролата е твърде слаба. Използвайте поне 8 символа с букви и цифри." };
+  if (code.startsWith("over_") || e.status === 429 || /rate limit/.test(msg))
+    return { message: "Твърде много опити. Изчакайте няколко минути и опитайте отново." };
+  if (code === "23505" || /duplicate key|slug/.test(msg))
+    return { field: "name", message: "Вече има салон с това име. Добавете квартал или град, напр. „Primo Лозенец“." };
+  if (/fetch|network|timeout/.test(msg))
+    return { message: "Няма връзка със сървъра. Проверете интернета и опитайте отново." };
+  return { message: "Регистрацията не успя. Опитайте отново след малко." };
+}
