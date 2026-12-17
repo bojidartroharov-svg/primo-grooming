@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RegisterShopRouteImport } from './routes/register-shop'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -33,6 +34,11 @@ const PricingRoute = PricingRouteImport.update({
 const RegisterShopRoute = RegisterShopRouteImport.update({
   id: '/register-shop',
   path: '/register-shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PricingRoute: typeof PricingRoute
   RegisterShopRoute: typeof RegisterShopRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
@@ -183,6 +196,13 @@ declare module '@tanstack/react-router' {
       path: '/register-shop'
       fullPath: '/register-shop'
       preLoaderRoute: typeof RegisterShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PricingRoute: PricingRoute,
   RegisterShopRoute: RegisterShopRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,

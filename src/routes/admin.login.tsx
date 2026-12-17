@@ -24,6 +24,16 @@ function LoginPage() {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotPassword, setForgotPassword] = useState(false);
+
+  const recovery = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw new Error(`Не успяхме да изпратим линка. ${error.message}`);
+    },
+  });
 
   const login = useMutation({
     mutationFn: async () => {
@@ -45,15 +55,21 @@ function LoginPage() {
       <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground">
         <Lock className="size-6" />
       </div>
-      <h1 className="mt-6 text-center font-display text-2xl font-bold">Вход за салони</h1>
-      <form className="mt-8 space-y-3" onSubmit={(e) => { e.preventDefault(); if (email && password) login.mutate(); }}>
-        <input className="field" type="email" autoComplete="email" placeholder="Имейл" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="field" type="password" autoComplete="current-password" placeholder="Парола" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {login.error && <p className="text-sm text-destructive">{(login.error as Error).message}</p>}
-        <button className="btn-primary w-full" disabled={!email || !password || login.isPending}>
-          {login.isPending ? "Проверка…" : "Вход"}
+      <h1 className="mt-6 text-center font-display text-2xl font-bold">{forgotPassword ? "Забравена парола" : "Вход за салони"}</h1>
+      {forgotPassword && <p className="mt-3 text-center text-sm text-muted-foreground">Въведете имейла на профила на вашия салон. Ще получите линк за нова парола.</p>}
+      <form className="mt-8 space-y-3" onSubmit={(e) => { e.preventDefault(); if (forgotPassword) recovery.mutate(); else if (email && password) login.mutate(); }}>
+        <input className="field" type="email" required aria-label="Имейл" autoComplete="email" placeholder="Имейл" value={email} onChange={(e) => setEmail(e.target.value)} />
+        {!forgotPassword && <input className="field" type="password" aria-label="Парола" autoComplete="current-password" placeholder="Парола" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        {!forgotPassword && login.error && <p role="alert" className="text-sm text-destructive">{(login.error as Error).message}</p>}
+        {forgotPassword && recovery.error && <p role="alert" className="text-sm text-destructive">{recovery.error.message}</p>}
+        {forgotPassword && recovery.isSuccess && <p role="status" className="text-sm text-primary">Ако има профил с този имейл, ще получите линк за нова парола. Проверете и папка „Спам“.</p>}
+        <button className="btn-primary w-full" disabled={!email || (forgotPassword ? recovery.isPending || recovery.isSuccess : !password || login.isPending)}>
+          {forgotPassword ? (recovery.isPending ? "Изпращане…" : "Изпрати линк за нова парола") : (login.isPending ? "Проверка…" : "Вход")}
         </button>
       </form>
+      <button type="button" className="mt-4 text-center text-sm text-primary" onClick={() => { setForgotPassword(!forgotPassword); recovery.reset(); login.reset(); }}>
+        {forgotPassword ? "Обратно към входа" : "Забравена парола?"}
+      </button>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Нямате профил? <Link to="/register-shop" className="text-primary">Регистрирай салон</Link>
       </p>

@@ -1,4 +1,8 @@
 # Web Push
+# Salon password recovery
+- [ ] Add a forgot-password request and public password-reset page using the existing salon accounts.
+- [ ] Check recovery validation, request errors, and reset completion.
+
 - [x] Implement booking permission and messaging-only worker.
 - [x] Store private subscriptions and protect sending with shop ownership.
 - [x] Validate tests and public booking page (23 tests pass; unauthorized send returns 401; worker serves correctly).
