@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RegisterShopRouteImport } from './routes/register-shop'
+import { Route as RemindRouteImport } from './routes/remind'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
@@ -37,6 +38,11 @@ const PricingRoute = PricingRouteImport.update({
 const RegisterShopRoute = RegisterShopRouteImport.update({
   id: '/register-shop',
   path: '/register-shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindRoute = RemindRouteImport.update({
+  id: '/remind',
+  path: '/remind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
   '/register-shop': typeof RegisterShopRoute
+  '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
@@ -152,6 +161,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/remind'
     | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/remind'
     | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/'
     | '/pricing'
     | '/register-shop'
+    | '/remind'
     | '/reset-password'
     | '/admin/approvals'
     | '/admin/login'
@@ -201,6 +213,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PricingRoute: typeof PricingRoute
   RegisterShopRoute: typeof RegisterShopRoute
+  RemindRoute: typeof RemindRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -235,6 +248,13 @@ declare module '@tanstack/react-router' {
       path: '/register-shop'
       fullPath: '/register-shop'
       preLoaderRoute: typeof RegisterShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/remind': {
+      id: '/remind'
+      path: '/remind'
+      fullPath: '/remind'
+      preLoaderRoute: typeof RemindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -321,6 +341,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PricingRoute: PricingRoute,
   RegisterShopRoute: RegisterShopRoute,
+  RemindRoute: RemindRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminLoginRoute: AdminLoginRoute,

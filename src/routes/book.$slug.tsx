@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { BellRing, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { calendarFileUrl } from "@/lib/calendar";
-import { detectInApp, externalBrowserUrl, type InApp } from "@/lib/inapp";
+import { detectInApp, type InApp } from "@/lib/inapp";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -155,8 +155,8 @@ function BookingPage() {
   const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
   if (book.isSuccess) {
-    const ics = t && service ? calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId }) : null;
-    const remindHref = ics && inApp ? externalBrowserUrl(new URL(ics, window.location.origin).toString(), inApp) : ics;
+    const remind = t && service ? { shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId || undefined } : null;
+    const ics = remind ? calendarFileUrl(remind) : null;
     return (
       <div className="min-h-screen">
         <AppHeader mode="client" tenantId={tid} />
@@ -172,16 +172,17 @@ function BookingPage() {
             </p>
             {(t?.address ?? t?.city) && <p className="mt-1 text-sm text-muted-foreground">{t?.address ?? t?.city}</p>}
           </div>
-          {remindHref && (
+          {remind && ics && (
             <>
-              <a className="btn-primary mt-6 w-full gap-2" href={remindHref}>
-                <BellRing className="size-5" />Напомни ми
-              </a>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {inApp
-                  ? <>Ще се отвори {inApp.ios ? "Safari" : "Chrome"}. Не става? <b className="text-foreground">⋯</b> → „Отвори в {inApp.ios ? "Safari" : "браузър"}“.</>
-                  : "Добавя часа в календара — ще ти напомни ден преди и час преди."}
-              </p>
+              {inApp ? (
+                // Instagram/Facebook can't add to the calendar: go to a page whose address opens fine in Safari.
+                <Link to="/remind" search={remind} replace className="btn-primary mt-6 w-full gap-2">
+                  <BellRing className="size-5" />Напомни ми
+                </Link>
+              ) : (
+                <a className="btn-primary mt-6 w-full gap-2" href={ics}><BellRing className="size-5" />Напомни ми</a>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">Добавя часа в календара — ще ти напомни ден преди и час преди.</p>
             </>
           )}
           <button className="mt-8 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
