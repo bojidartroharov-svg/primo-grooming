@@ -5,6 +5,7 @@ import { CalendarPlus, Check, ChevronDown, Clock, Loader2, MapPin, Users } from 
 import { NotificationInstallButton } from "@/components/NotificationInstallButton";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { calendarFileUrl, googleCalendarUrl } from "@/lib/calendar";
+import { detectInApp, externalBrowserUrl, type InApp } from "@/lib/inapp";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -62,6 +63,8 @@ function BookingPage() {
   const [hp, setHp] = useState("");
   const [bookedWith, setBookedWith] = useState("");
   const [bookedStaffId, setBookedStaffId] = useState("");
+  const [inApp, setInApp] = useState<InApp>(null);
+  useEffect(() => setInApp(detectInApp(navigator.userAgent)), []);
 
   const book = useMutation({
     mutationFn: async () => {
@@ -163,19 +166,30 @@ function BookingPage() {
           </div>
           <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
           <p className="mt-2 text-muted-foreground">{date.split("-").reverse().join(".")} в {time} ч.{bookedWith && <> при <b className="text-foreground">{bookedWith}</b></>}. Очакваме те, {name}.</p>
-          {t && service && (
-            <div className="mt-6 grid gap-2">
-              <a className="btn-primary w-full gap-2" href={calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId })}>
-                <CalendarPlus className="size-5" />Добави в календара
-              </a>
-              <a className="text-sm font-semibold text-primary" target="_blank" rel="noreferrer"
-                href={googleCalendarUrl({ start: new Date(sofiaToUtc(date, time)), minutes: service.duration_minutes, shop: t.name, service: service.name, barber: bookedWith, address: t.address ?? t.city ?? undefined })}>
-                или в Google Календар
-              </a>
-              <p className="text-xs text-muted-foreground">Телефонът ще ти напомни ден преди и 1 час преди часа.</p>
-            </div>
-          )}
-          {book.data && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
+          {t && service && (() => {
+            const ics = calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId });
+            const href = inApp ? externalBrowserUrl(new URL(ics, window.location.origin).toString(), inApp) : ics;
+            return (
+              <div className="mt-6 grid gap-2">
+                <a className="btn-primary w-full gap-2" href={href}>
+                  <CalendarPlus className="size-5" />{inApp ? `Добави в календара (отваря ${inApp.ios ? "Safari" : "Chrome"})` : "Добави в календара"}
+                </a>
+                {inApp ? (
+                  <p className="rounded-xl bg-muted p-3 text-left text-xs text-muted-foreground">
+                    Отвори ли се в {inApp.app}? Ако бутонът не сработи, натисни <b className="text-foreground">⋯</b> горе вдясно →{" "}
+                    <b className="text-foreground">„Отвори във {inApp.ios ? "Safari" : "външен браузър"}“</b>. Часът ти вече е запазен.
+                  </p>
+                ) : (
+                  <a className="text-sm font-semibold text-primary" target="_blank" rel="noreferrer"
+                    href={googleCalendarUrl({ start: new Date(sofiaToUtc(date, time)), minutes: service.duration_minutes, shop: t.name, service: service.name, barber: bookedWith, address: t.address ?? t.city ?? undefined })}>
+                    или в Google Календар
+                  </a>
+                )}
+                <p className="text-xs text-muted-foreground">Телефонът ще ти напомни ден преди и 1 час преди часа.</p>
+              </div>
+            );
+          })()}
+          {book.data && !inApp && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
           <InstallAppButton className="mt-4" />
           <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
