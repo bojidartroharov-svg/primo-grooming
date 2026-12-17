@@ -6,17 +6,15 @@ import { NotificationInstallButton } from "@/components/NotificationInstallButto
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildFixedSlots, buildSlots, dayScheduleFor } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
-import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, serverPrefetch, todayStr } from "@/lib/supabase";
+import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, fetchShopPage, prefetch, todayStr } from "@/lib/supabase";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
 
 export const Route = createFileRoute("/book/$slug")({
   loader: async ({ params }) => {
-    const tenant = await serverPrefetch(() => fetchTenantBySlug(params.slug));
-    if (!tenant) return { tenant: null, services: null, staff: null };
-    const [services, staff] = await Promise.all([serverPrefetch(() => fetchServices(tenant.id)), serverPrefetch(() => fetchStaff(tenant.id))]);
-    return { tenant, services, staff };
+    const page = await prefetch(() => fetchShopPage(params.slug));
+    return page ?? { tenant: null, services: null, staff: null };
   },
   head: ({ loaderData }) => {
     const t = loaderData?.tenant;

@@ -38,6 +38,15 @@ export const fetchTenant = (id: string = TENANT_ID) =>
 export const fetchTenantBySlug = (slug: string) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("slug", slug).single());
 export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").eq("subscription_status", "active").order("name").abortSignal(AbortSignal.timeout(8000)));
+/** Shop + its services + its barbers in one request (one round-trip instead of two). */
+export async function fetchShopPage(slug: string) {
+  const row = await unwrap<Tenant & { services: Service[]; staff: Staff[] }>(
+    supabase.from("tenants").select("*,services(*),staff(*)").eq("slug", slug).single(),
+  );
+  const { services, staff, ...tenant } = row;
+  const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name, "bg");
+  return { tenant: tenant as Tenant, services: [...(services ?? [])].sort(byName), staff: [...(staff ?? [])].sort(byName) };
+}
 export const fetchServices = (tenantId: string = TENANT_ID) =>
   unwrap<Service[]>(supabase.from("services").select("*").eq("tenant_id", tenantId).order("name"));
 export const fetchStaff = (tenantId: string = TENANT_ID) =>
@@ -140,6 +149,11 @@ export async function signOutOwner() {
  */
 export async function serverPrefetch<T>(load: () => Promise<T>, ms = 2500): Promise<T | null> {
   if (typeof window !== "undefined") return null; // client navigations use the query cache
+  return prefetch(load, ms);
+}
+
+/** Like serverPrefetch, but also runs on client navigations (preloaded when a link is touched). */
+export async function prefetch<T>(load: () => Promise<T>, ms = 2500): Promise<T | null> {
   try {
     return await Promise.race([load(), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
   } catch {
