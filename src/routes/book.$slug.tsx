@@ -1,10 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarPlus, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
-import { NotificationInstallButton } from "@/components/NotificationInstallButton";
-import { InstallAppButton } from "@/components/InstallAppButton";
-import { calendarFileUrl, googleCalendarUrl } from "@/lib/calendar";
+import { BellRing, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
+import { calendarFileUrl } from "@/lib/calendar";
 import { detectInApp, externalBrowserUrl, type InApp } from "@/lib/inapp";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
@@ -156,45 +154,41 @@ function BookingPage() {
   const [phoneTouched, setPhoneTouched] = useState(false);
   const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
-  if (book.isSuccess)
+  if (book.isSuccess) {
+    const ics = t && service ? calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId }) : null;
+    const remindHref = ics && inApp ? externalBrowserUrl(new URL(ics, window.location.origin).toString(), inApp) : ics;
     return (
       <div className="min-h-screen">
         <AppHeader mode="client" tenantId={tid} />
-        <main className="mx-auto max-w-xl px-4 py-16 text-center">
+        <main className="mx-auto max-w-md px-4 py-12 text-center">
           <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check className="size-8" />
           </div>
-          <h2 className="mt-6 font-display text-2xl font-bold">Часът е запазен!</h2>
-          <p className="mt-2 text-muted-foreground">{date.split("-").reverse().join(".")} в {time} ч.{bookedWith && <> при <b className="text-foreground">{bookedWith}</b></>}. Очакваме те, {name}.</p>
-          {t && service && (() => {
-            const ics = calendarFileUrl({ shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId });
-            const href = inApp ? externalBrowserUrl(new URL(ics, window.location.origin).toString(), inApp) : ics;
-            return (
-              <div className="mt-6 grid gap-2">
-                <a className="btn-primary w-full gap-2" href={href}>
-                  <CalendarPlus className="size-5" />{inApp ? `Добави в календара (отваря ${inApp.ios ? "Safari" : "Chrome"})` : "Добави в календара"}
-                </a>
-                {inApp ? (
-                  <p className="rounded-xl bg-muted p-3 text-left text-xs text-muted-foreground">
-                    Отвори ли се в {inApp.app}? Ако бутонът не сработи, натисни <b className="text-foreground">⋯</b> горе вдясно →{" "}
-                    <b className="text-foreground">„Отвори във {inApp.ios ? "Safari" : "външен браузър"}“</b>. Часът ти вече е запазен.
-                  </p>
-                ) : (
-                  <a className="text-sm font-semibold text-primary" target="_blank" rel="noreferrer"
-                    href={googleCalendarUrl({ start: new Date(sofiaToUtc(date, time)), minutes: service.duration_minutes, shop: t.name, service: service.name, barber: bookedWith, address: t.address ?? t.city ?? undefined })}>
-                    или в Google Календар
-                  </a>
-                )}
-                <p className="text-xs text-muted-foreground">Телефонът ще ти напомни ден преди и 1 час преди часа.</p>
-              </div>
-            );
-          })()}
-          {book.data && !inApp && <div className="mt-6 space-y-3" aria-live="polite"><NotificationInstallButton booking={book.data} /></div>}
-          <InstallAppButton className="mt-4" />
-          <button className="btn-primary mt-8" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
+          <h2 className="mt-5 font-display text-2xl font-bold">Часът е запазен!</h2>
+          <div className="mt-5 rounded-2xl border border-border bg-card p-4 text-left">
+            <p className="font-display text-lg font-bold">{date.split("-").reverse().join(".")} · {time} ч.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {[service?.name, bookedWith && `при ${bookedWith}`].filter(Boolean).join(" ")}
+            </p>
+            {(t?.address ?? t?.city) && <p className="mt-1 text-sm text-muted-foreground">{t?.address ?? t?.city}</p>}
+          </div>
+          {remindHref && (
+            <>
+              <a className="btn-primary mt-6 w-full gap-2" href={remindHref}>
+                <BellRing className="size-5" />Напомни ми
+              </a>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {inApp
+                  ? <>Ще се отвори {inApp.ios ? "Safari" : "Chrome"}. Не става? <b className="text-foreground">⋯</b> → „Отвори в {inApp.ios ? "Safari" : "браузър"}“.</>
+                  : "Добавя часа в календара — ще ти напомни ден преди и час преди."}
+              </p>
+            </>
+          )}
+          <button className="mt-8 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
       </div>
     );
+  }
 
   return (
     <div className="min-h-screen pb-32">
