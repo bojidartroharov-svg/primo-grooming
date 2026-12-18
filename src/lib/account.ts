@@ -80,3 +80,19 @@ export function splitBookings(list: MyBooking[], now = Date.now()) {
   const past = list.filter((b) => !upcoming.includes(b));
   return { upcoming, past };
 }
+
+/** Emails a sign-in link (and a code, if the email template shows {{ .Token }}). Creates the account on first use. */
+export async function sendEmailCode(email: string, next = "/me") {
+  const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/me";
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}${safe}`, shouldCreateUser: true } });
+  if (error) {
+    if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) throw new Error("Изпратихме писмо преди малко. Изчакай минута и опитай пак.");
+    if (/invalid/i.test(error.message)) throw new Error("Този имейл не се приема. Провери го.");
+    throw new Error("Писмото не беше изпратено. Опитай отново.");
+  }
+}
+
+export async function verifyEmailCode(email: string, token: string) {
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw new Error(/expired|invalid/i.test(error.message) ? "Кодът е грешен или е изтекъл. Поискай нов." : error.message);
+}
