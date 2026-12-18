@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/public/calendar")({
     GET: async ({ request }) => {
       const q = new URL(request.url).searchParams;
       const shop = q.get("shop") ?? "", service = q.get("service") ?? "", staff = q.get("staff") ?? "";
+      const booking = /^[0-9a-f-]{36}$/i.test(q.get("b") ?? "") ? q.get("b")! : "";
       const start = new Date(q.get("start") ?? "");
       const inRange = start.getTime() > Date.now() - 86_400_000 && start.getTime() < Date.now() + 400 * 86_400_000;
       if (!SLUG.test(shop) || !ID.test(service) || (staff && !ID.test(staff)) || Number.isNaN(start.getTime()) || !inRange)
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/api/public/calendar")({
         barber: (b as { name?: string } | null)?.name,
         address: t.address ?? t.city ?? undefined,
         url: `${origin}/book/${t.slug}`,
+        cancelUrl: booking ? `${origin}/cancel/${booking}?t=${t.id}` : undefined,
       });
       return new Response(ics, {
         headers: {

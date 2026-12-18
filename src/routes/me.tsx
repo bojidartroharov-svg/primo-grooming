@@ -212,6 +212,7 @@ function BookingLine({ b }: { b: MyBooking }) {
         {b.services && <p className="text-sm font-semibold">{formatPrice(b.services.price_bgn)}</p>}
         {b.status === "canceled" && <p className="text-xs font-semibold text-destructive">Отказан</p>}
         {b.status === "completed" && <p className="text-xs font-semibold text-success">Посетен</p>}
+        {b.status === "no_show" && <p className="text-xs font-semibold text-destructive">Не дойде</p>}
       </div>
     </div>
   );

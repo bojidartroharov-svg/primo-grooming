@@ -73,7 +73,7 @@ function LoginPage() {
       </button>
       {!forgotPassword && (
         <div className="mt-6 border-t border-border pt-6">
-          <p className="mb-3 text-center text-xs text-muted-foreground">Служител с покана? Влез с Google или Apple със същия имейл.</p>
+          <p className="mb-3 text-center text-xs text-muted-foreground">Служител с покана? Влез с Google или с код по имейл — със същия имейл.</p>
           <SocialLogin next="/admin" />
         </div>
       )}

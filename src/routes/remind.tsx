@@ -7,7 +7,7 @@ import { calendarFileUrl } from "@/lib/calendar";
 import { detectInApp, externalBrowserUrl, type InApp } from "@/lib/inapp";
 import { sofiaParts, sofiaTime } from "@/lib/time";
 
-type Search = { shop: string; service: string; start: string; staff?: string | undefined };
+type Search = { shop: string; service: string; start: string; staff?: string | undefined; b?: string | undefined };
 const SLUG = /^[a-z0-9-]{1,60}$/, ID = /^[0-9a-zA-Z-]{1,64}$/;
 
 // A page that only adds a booking to the phone's calendar. Its address survives
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/remind")({
     service: typeof s["service"] === "string" && ID.test(s["service"]) ? s["service"] : "",
     start: typeof s["start"] === "string" && !Number.isNaN(Date.parse(s["start"])) ? s["start"] : "",
     staff: typeof s["staff"] === "string" && ID.test(s["staff"]) ? s["staff"] : undefined,
+    b: typeof s["b"] === "string" && /^[0-9a-f-]{36}$/i.test(s["b"]) ? s["b"] : undefined,
   }),
   loaderDeps: ({ search }) => ({ shop: search.shop }),
   loader: async ({ deps }) => ({ page: deps.shop ? await prefetch(() => fetchShopPage(deps.shop)) : null }),
@@ -90,6 +91,9 @@ function Remind() {
         </div>
       )}
 
+      {valid && q.b && shop && (
+        <Link to="/cancel/$id" params={{ id: q.b }} search={{ t: shop.id }} className="mt-6 text-sm text-muted-foreground underline">Не можеш да дойдеш? Откажи часа</Link>
+      )}
       <Link to="/" className="mt-8 text-sm font-semibold text-primary">Към салоните</Link>
     </main>
   );

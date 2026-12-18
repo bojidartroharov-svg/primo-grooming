@@ -189,7 +189,7 @@ function BookingPage() {
   const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
 
   if (book.isSuccess) {
-    const remind = t && service ? { shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId || undefined } : null;
+    const remind = t && service ? { shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId || undefined, b: book.data?.booking_id } : null;
     const ics = remind ? calendarFileUrl(remind) : null;
     return (
       <div className="min-h-screen">
@@ -219,7 +219,12 @@ function BookingPage() {
               <p className="mt-2 text-xs text-muted-foreground">Добавя часа в календара — ще ти напомни ден преди и час преди.</p>
             </>
           )}
-          <button className="mt-8 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
+          {book.data && (
+            <Link to="/cancel/$id" params={{ id: book.data.booking_id }} search={{ t: book.data.tenant_id }} className="mt-6 block text-sm text-muted-foreground underline">
+              Не можеш да дойдеш? Откажи часа
+            </Link>
+          )}
+          <button className="mt-4 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
         </main>
       </div>
     );

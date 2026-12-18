@@ -17,11 +17,14 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterShopRouteImport } from './routes/register-shop'
 import { Route as RemindRouteImport } from './routes/remind'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
+import { Route as CancelIdRouteImport } from './routes/cancel.$id'
 import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
 import { Route as ProIdRouteImport } from './routes/pro.$id'
 import { Route as ReviewIdRouteImport } from './routes/review.$id'
@@ -72,6 +75,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -95,6 +108,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
 const BookSlugRoute = BookSlugRouteImport.update({
   id: '/book/$slug',
   path: '/book/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CancelIdRoute = CancelIdRouteImport.update({
+  id: '/cancel/$id',
+  path: '/cancel/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyBookingIdRoute = MyBookingIdRouteImport.update({
@@ -154,10 +172,13 @@ export interface FileRoutesByFullPath {
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/cancel/$id': typeof CancelIdRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
@@ -178,10 +199,13 @@ export interface FileRoutesByTo {
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/cancel/$id': typeof CancelIdRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
@@ -203,10 +227,13 @@ export interface FileRoutesById {
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
+  '/cancel/$id': typeof CancelIdRoute
   '/my-booking/$id': typeof MyBookingIdRoute
   '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
@@ -229,10 +256,13 @@ export interface FileRouteTypes {
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/cancel/$id'
     | '/my-booking/$id'
     | '/pro/$id'
     | '/review/$id'
@@ -253,10 +283,13 @@ export interface FileRouteTypes {
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/cancel/$id'
     | '/my-booking/$id'
     | '/pro/$id'
     | '/review/$id'
@@ -277,10 +310,13 @@ export interface FileRouteTypes {
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
+    | '/cancel/$id'
     | '/my-booking/$id'
     | '/pro/$id'
     | '/review/$id'
@@ -302,10 +338,13 @@ export interface RootRouteChildren {
   RegisterShopRoute: typeof RegisterShopRoute
   RemindRoute: typeof RemindRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
+  CancelIdRoute: typeof CancelIdRoute
   MyBookingIdRoute: typeof MyBookingIdRoute
   ProIdRoute: typeof ProIdRoute
   ReviewIdRoute: typeof ReviewIdRoute
@@ -376,6 +415,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -409,6 +462,13 @@ declare module '@tanstack/react-router' {
       path: '/book/$slug'
       fullPath: '/book/$slug'
       preLoaderRoute: typeof BookSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cancel/$id': {
+      id: '/cancel/$id'
+      path: '/cancel/$id'
+      fullPath: '/cancel/$id'
+      preLoaderRoute: typeof CancelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-booking/$id': {
@@ -486,10 +546,13 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterShopRoute: RegisterShopRoute,
   RemindRoute: RemindRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,
+  CancelIdRoute: CancelIdRoute,
   MyBookingIdRoute: MyBookingIdRoute,
   ProIdRoute: ProIdRoute,
   ReviewIdRoute: ReviewIdRoute,

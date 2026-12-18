@@ -3,6 +3,8 @@ import { Loader2, Mail } from "lucide-react";
 import { sendEmailCode, verifyEmailCode } from "@/lib/account";
 import { signInWith, type Provider } from "@/lib/account";
 
+const APPLE_ENABLED = false;
+
 /** "Continue with Google / Apple" buttons. */
 export function SocialLogin({ next = "/me" }: { next?: string }) {
   const [busy, setBusy] = useState<Provider | null>(null);
@@ -18,11 +20,14 @@ export function SocialLogin({ next = "/me" }: { next?: string }) {
         {busy === "google" && <Loader2 className="size-4 animate-spin" />}
         Продължи с Google
       </button>
-      <button className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background transition hover:opacity-90"
-        disabled={!!busy} onClick={() => void go("apple")}>
-        {busy === "apple" && <Loader2 className="size-4 animate-spin" />}
-        Продължи с Apple
-      </button>
+      {/* Apple sign-in: add back when an Apple Developer account is set up (APPLE_ENABLED). */}
+      {APPLE_ENABLED && (
+        <button className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background transition hover:opacity-90"
+          disabled={!!busy} onClick={() => void go("apple")}>
+          {busy === "apple" && <Loader2 className="size-4 animate-spin" />}
+          Продължи с Apple
+        </button>
+      )}
       {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
       <div className="flex items-center gap-3 py-2 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />или с имейл<span className="h-px flex-1 bg-border" /></div>
       <EmailLogin next={next} />

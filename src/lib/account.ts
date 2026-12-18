@@ -96,3 +96,12 @@ export async function verifyEmailCode(email: string, token: string) {
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) throw new Error(/expired|invalid/i.test(error.message) ? "Кодът е грешен или е изтекъл. Поискай нов." : error.message);
 }
+
+/** Cancel with the booking link and the phone used for it (no account needed). */
+export async function cancelByPhone(id: string, phone: string) {
+  const { error } = await supabase.rpc("cancel_booking_by_phone", { p_id: id, p_phone: phone });
+  if (!error) return;
+  if (/not_cancelable/.test(error.message)) throw new Error("Този час вече е минал или е отказан.");
+  if (/not_found/.test(error.message)) throw new Error("Не намерихме час с този телефон. Провери номера.");
+  throw new Error("Отказът не мина. Опитай отново или се обади на салона.");
+}

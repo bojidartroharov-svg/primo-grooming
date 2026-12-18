@@ -9,6 +9,7 @@ export type CalendarBooking = {
   barber?: string | undefined;
   address?: string | undefined;
   url?: string | undefined;
+  cancelUrl?: string | undefined;
 };
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -32,7 +33,7 @@ export function foldLine(line: string) {
 export function buildIcs(b: CalendarBooking, now = new Date()) {
   const end = new Date(b.start.getTime() + b.minutes * 60_000);
   const title = `${b.service} — ${b.shop}`;
-  const details = [b.barber ? `При ${b.barber}.` : "", b.url ? `Салонът: ${b.url}` : ""].filter(Boolean).join(" ");
+  const details = [b.barber ? `При ${b.barber}.` : "", b.cancelUrl ? `Не можеш да дойдеш? Откажи тук: ${b.cancelUrl}` : "", b.url ? `Салонът: ${b.url}` : ""].filter(Boolean).join(" ");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -70,7 +71,7 @@ export function googleCalendarUrl(b: CalendarBooking) {
 }
 
 /** Link to the .ics file for a booking (served by /api/public/calendar). */
-export function calendarFileUrl(q: { shop: string; service: string; start: string; staff?: string | undefined }) {
-  const p = new URLSearchParams({ shop: q.shop, service: q.service, start: q.start, ...(q.staff ? { staff: q.staff } : {}) });
+export function calendarFileUrl(q: { shop: string; service: string; start: string; staff?: string | undefined; b?: string | undefined }) {
+  const p = new URLSearchParams({ shop: q.shop, service: q.service, start: q.start, ...(q.staff ? { staff: q.staff } : {}), ...(q.b ? { b: q.b } : {}) });
   return `/api/public/calendar?${p.toString()}`;
 }

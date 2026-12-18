@@ -81,13 +81,22 @@ async def main():
         utc_h = (hh - 2) % 24
         check("Часът се записва по София, дори телефонът да е в Лондон", f"T{utc_h:02d}:{mm:02d}" in start, f"slot {slot} -> {start}")
 
+        bid = re.search(r"b=([0-9a-f-]{36})", href or "")
+        check("„Напомни ми“ носи линк за отказ", bool(bid), str(href))
+        cancel_link = await pg.get_attribute("a:has-text('Откажи часа')", "href")
+        check("Екран след резервация: линк „Откажи часа“", bool(cancel_link) and "/cancel/" in cancel_link, str(cancel_link))
         # 3. Calendar file
         r = await ctx.request.get(BASE + href)
         txt = await r.text()
         check("Календарен файл: text/calendar с 2 напомняния", r.ok and "BEGIN:VCALENDAR" in txt and txt.count("BEGIN:VALARM") == 2, str(r.status))
+        check("Календарен файл: съдържа линк за отказ", "/cancel/" in txt.replace("\r\n ", ""))
         r = await ctx.request.get(BASE + "/api/public/calendar?shop=x&service=y&start=nope")
         check("Календарен файл: отказва грешни данни (400)", r.status == 400, str(r.status))
 
+        # Cancel page
+        await pg.goto(BASE + cancel_link, wait_until="networkidle")
+        await pg.fill("input[type=tel]", "123"); await pg.click("button:has-text('Откажи часа')"); await pg.wait_for_timeout(300)
+        check("Отказ: грешен телефон показва грешка", await pg.locator("text=валиден български номер").count() == 1)
         # 4. Instagram: remind page
         ig = await b.new_context(viewport={"width": 390, "height": 844}, user_agent=IG)
         ipg = await page(ig, errs)
@@ -117,7 +126,8 @@ async def main():
 
         # 8. Login
         await pg.goto(BASE + "/login", wait_until="networkidle")
-        check("Вход: Google, Apple и имейл", all([await pg.locator(f"text={t}").count() for t in ["Продължи с Google", "Продължи с Apple", "Продължи с имейл"]]))
+        check("Вход: Google и имейл", all([await pg.locator(f"text={t}").count() for t in ["Продължи с Google", "Продължи с имейл"]]))
+        check("Вход: бутонът за Apple е скрит", await pg.locator("text=Продължи с Apple").count() == 0)
         await pg.fill("input[type=email]", "not-an-email"); await pg.click("button:has-text('Продължи с имейл')"); await pg.wait_for_timeout(300)
         check("Вход: грешен имейл показва грешка", await pg.locator("text=Въведи валиден имейл").count() == 1)
         await pg.goto(BASE + "/me", wait_until="networkidle")
@@ -132,6 +142,10 @@ async def main():
             check(f"Страница {path}: без хоризонтално превъртане", await no_overflow(pg))
         for path in ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png", "/favicon.ico", "/push-notifications-sw.js"]:
             r = await ctx.request.get(BASE + path); check(f"Файл {path}", r.ok, str(r.status))
+        r = await ctx.request.get(BASE + "/sitemap.xml"); t2 = await r.text()
+        check("sitemap.xml: валиден и без демо салони", r.ok and "<urlset" in t2 and "/book/demo-" not in t2, str(r.status))
+        r = await ctx.request.get(BASE + "/robots.txt"); t3 = await r.text()
+        check("robots.txt: сочи към sitemap и крие /admin", r.ok and "Sitemap:" in t3 and "Disallow: /admin" in t3)
         r = await ctx.request.get(BASE + "/api/public/manifest?b=146862d5-6af1-49a2-bee8-524fd5a02e84&t=146862d5-6af1-49a2-bee8-524fd5a02e84")
         check("Манифест за iPhone отваря резервацията", r.ok and "/my-booking/" in (await r.json())["start_url"])
         cdp = await ctx.new_cdp_session(pg); await pg.goto(BASE + "/", wait_until="networkidle")

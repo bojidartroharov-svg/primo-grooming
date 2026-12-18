@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, LogOut, Phone, Plus, X } from "lucide-react";
+import { Check, LogOut, Phone, Plus, UserX, X } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualBooking } from "@/components/admin/ManualBooking";
 import { AskForReview } from "@/components/admin/AskForReview";
@@ -9,7 +9,7 @@ import { fetchAppointments, formatPrice, signOutOwner, todayStr, type Staff } fr
 import { setMyAppointmentStatus } from "@/lib/staff";
 import { sofiaTime } from "@/lib/time";
 
-const STATUS: Record<string, string> = { confirmed: "Потвърдена", completed: "Завършена", canceled: "Отказана" };
+const STATUS: Record<string, string> = { confirmed: "Потвърдена", completed: "Завършена", canceled: "Отказана", no_show: "Не дойде" };
 
 /** A specialist's own day: only their bookings, no salon settings. */
 export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string })[] }) {
@@ -25,7 +25,7 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
     refetchInterval: 30_000,
   });
   const update = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "completed" | "canceled" }) => setMyAppointmentStatus(id, status),
+    mutationFn: ({ id, status }: { id: string; status: "completed" | "canceled" | "no_show" }) => setMyAppointmentStatus(id, status),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["appts"] }),
   });
   return (
@@ -70,6 +70,9 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button className="btn-success" disabled={update.isPending} onClick={() => update.mutate({ id: String(a.id), status: "completed" })}><Check className="size-4" />Завършена</button>
                   <button className="btn-danger" disabled={update.isPending} onClick={() => update.mutate({ id: String(a.id), status: "canceled" })}><X className="size-4" />Отказана</button>
+                  {Date.parse(a.start_time) < Date.now() && (
+                    <button className="slot col-span-2 gap-2 text-sm text-destructive" disabled={update.isPending} onClick={() => update.mutate({ id: String(a.id), status: "no_show" })}><UserX className="size-4" />Не дойде</button>
+                  )}
                 </div>
               )}
               {a.status === "completed" && <AskForReview appointmentId={String(a.id)} tenantId={me.tenant_id} clientName={a.client_name} phone={a.client_phone || null} />}

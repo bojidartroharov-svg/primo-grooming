@@ -2,7 +2,7 @@ import { canAddStaff, formatEUR, staffOverLimit, paymentLink, planOf, PLANS, yea
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { BellRing, Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X , UserX } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@/lib/slots";
 import { AppHeader } from "@/components/AppHeader";
@@ -17,6 +17,8 @@ import { ManualBooking } from "@/components/admin/ManualBooking";
 import { OwnerAlerts } from "@/components/admin/OwnerAlerts";
 import { AskForReview } from "@/components/admin/AskForReview";
 import { newIds } from "@/lib/owner-alerts";
+import { fetchClientHistory, phoneKey, summarizeClients } from "@/lib/clients";
+import { ClientBadge } from "@/components/admin/ClientBadge";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { fetchStaffInvites, saveStaffExtras, unlinkStaff } from "@/lib/staff";
 import { PortfolioEditor } from "@/components/admin/PortfolioEditor";
@@ -59,7 +61,7 @@ export const Route = createFileRoute("/admin/")({
   component: AdminPage,
 });
 
-const STATUS: Record<string, string> = { confirmed: "Потвърдена", completed: "Завършена", canceled: "Отказана" };
+const STATUS: Record<string, string> = { confirmed: "Потвърдена", completed: "Завършена", canceled: "Отказана", no_show: "Не дойде" };
 const DAYS = [
   { v: 1, l: "Пн" }, { v: 2, l: "Вт" }, { v: 3, l: "Ср" }, { v: 4, l: "Чт" },
   { v: 5, l: "Пт" }, { v: 6, l: "Сб" }, { v: 0, l: "Нд" },
@@ -132,6 +134,13 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
     }
   }, [appts.data, date, staffId]);
 
+  const history = useQuery({
+    queryKey: ["clientHistory", tenantId, (appts.data ?? []).map((a) => a.client_phone).join(",")],
+    queryFn: () => fetchClientHistory(tenantId, (appts.data ?? []).map((a) => a.client_phone)),
+    enabled: !!appts.data?.length,
+    staleTime: 60_000,
+  });
+  const clientStats = summarizeClients(history.data ?? []);
   const update = useMutation({
     mutationFn: async ({ id, status }: { id: string | number; status: string }) => {
       const { error } = await supabase.from("appointments").update({ status }).eq("id", id).eq("tenant_id", tenantId);
@@ -231,6 +240,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                           <Phone className="size-3.5" />{a.client_phone}
                         </a>
                       ) : <p className="mt-0.5 text-sm text-muted-foreground">без телефон</p>}
+                      {a.client_phone && <ClientBadge stats={clientStats.get(phoneKey(a.client_phone))} />}
                       <p className="mt-2 text-sm text-muted-foreground">
                         {a.services?.name} · <span className="text-foreground">{a.services ? formatPrice(a.services.price_bgn) : ""}</span> · {a.staff?.name}
                       </p>
@@ -249,6 +259,11 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                           <X className="size-4" />Отказана
                         </button>
                       </div>
+                      {Date.parse(a.start_time) < Date.now() && (
+                        <button className="slot mt-2 w-full gap-2 text-sm text-destructive" disabled={update.isPending} onClick={() => update.mutate({ id: a.id, status: "no_show" })}>
+                          <UserX className="size-4" />Не дойде
+                        </button>
+                      )}
                       {a.client_phone && <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
                         <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
                       </button>}

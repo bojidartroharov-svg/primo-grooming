@@ -31,7 +31,7 @@ export async function loadMyStaff(userId: string): Promise<(Staff & { tenant_id:
   return error || !data ? [] : (data as (Staff & { tenant_id: string })[]);
 }
 
-export async function setMyAppointmentStatus(id: string, status: "completed" | "canceled" | "confirmed") {
+export async function setMyAppointmentStatus(id: string, status: "completed" | "canceled" | "confirmed" | "no_show") {
   const { error } = await supabase.rpc("set_my_appointment_status", { p_id: id, p_status: status });
   if (error) throw new Error(error.message);
 }
