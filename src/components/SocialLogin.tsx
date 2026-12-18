@@ -58,6 +58,7 @@ function EmailLogin({ next }: { next: string }) {
     return (
       <div className="space-y-2 rounded-2xl border border-border bg-card p-4 text-left">
         <p className="text-sm">Изпратихме писмо на <b>{email.trim()}</b>. Натисни линка в него или въведи кода:</p>
+        <p className="text-xs text-muted-foreground">Не го виждаш? Провери папка <b>Спам</b> и натисни „Не е спам“.</p>
         <input className="field text-center tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={8}
           value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
         <button className="btn-primary !h-11 w-full gap-2" disabled={busy} onClick={() => void verify()}>{busy && <Loader2 className="size-4 animate-spin" />}Влез</button>
