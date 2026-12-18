@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { BellRing, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { calendarFileUrl } from "@/lib/calendar";
 import { isDemoSlug } from "@/lib/demo";
+import { categoryOf } from "@/lib/categories";
+import { LetterCover } from "@/components/Logo";
 import { fetchReviews, formatReviewDate } from "@/lib/reviews";
 import { Star } from "lucide-react";
 import { detectInApp, type InApp } from "@/lib/inapp";
@@ -23,12 +25,12 @@ export const Route = createFileRoute("/book/$slug")({
   },
   head: ({ loaderData }) => {
     const t = loaderData?.tenant;
-    const name = t?.name ?? "бръснарница";
+    const name = t?.name ?? "салон";
     const where = t?.address ?? t?.city ?? "";
     const title = `Запази час — ${name}`;
     const description = t
-      ? `Онлайн резервация в ${name}${where ? `, ${where}` : ""}. Избери услуга, бръснар и свободен час.`
-      : "Онлайн резервация за бръснарница. Избери услуга, бръснар и свободен час.";
+      ? `Онлайн резервация в ${name}${where ? `, ${where}` : ""}. Избери услуга, специалист и свободен час.`
+      : "Онлайн резервация в салон. Избери услуга, специалист и свободен час.";
     return {
       meta: [
         { title },
@@ -156,6 +158,7 @@ function BookingPage() {
       : barbers.length ? barbers.every((b) => !dayScheduleFor(d, scheduleOf(b)).active)
       : !dayScheduleFor(d, t?.daily_schedule).active;
   const status = t ? openStatus(t.daily_schedule) : null;
+  const cat = categoryOf(t?.category ?? "barber");
   const reviews = useQuery({ queryKey: ["reviews", tid], queryFn: () => fetchReviews(tid!), enabled: !!tid, staleTime: 5 * 60_000 });
   const avg = reviews.data?.length ? reviews.data.reduce((n, r) => n + r.rating, 0) / reviews.data.length : 0;
 
@@ -207,13 +210,23 @@ function BookingPage() {
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
         {isDemoSlug(slug) && (
           <p className="rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
-            <b>Демо салон.</b> Това не е истинска бръснарница — показва как изглежда Primo за клиентите.
+            <b>Демо салон.</b> Това не е истински салон — показва как изглежда Primo за клиентите.
           </p>
         )}
         {t && (
-          <section className="rounded-2xl border border-border bg-card p-4">
-            {(t.address ?? t.city) && <p className="flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{t.address ?? t.city}</p>}
-            {status && <p className={`mt-2 text-sm font-semibold ${status.open ? "text-primary" : "text-muted-foreground"}`}>{status.text}</p>}
+          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+            {t.image_url && /^https:\/\//.test(t.image_url)
+              ? <img src={t.image_url} alt="" referrerPolicy="no-referrer" className="h-44 w-full object-cover" />
+              : <LetterCover name={t.name} className="h-32 w-full" />}
+            <div className="p-4">
+            <p className="text-xs font-semibold text-muted-foreground">{cat.one}</p>
+            <h1 className="font-display text-xl font-extrabold leading-tight">{t.name}</h1>
+            {!!reviews.data?.length && (
+              <p className="mt-1 flex items-center gap-1 text-sm font-bold"><Star className="size-4 text-primary" fill="currentColor" />{avg.toFixed(1)}
+                <span className="font-normal text-muted-foreground">({reviews.data.length} отзива)</span></p>
+            )}
+            {(t.address ?? t.city) && <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{t.address ?? t.city}</p>}
+            {status && <p className={`mt-1 text-sm font-semibold ${status.open ? "text-success" : "text-muted-foreground"}`}>{status.text}</p>}
             <details className="group mt-2">
               <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-primary">
                 Работно време <ChevronDown className="size-4 transition group-open:rotate-180" />
@@ -230,12 +243,13 @@ function BookingPage() {
                 })}
               </ul>
             </details>
+            </div>
           </section>
         )}
 
         <section>
           <h2 className="section-title">1. Услуга</h2>
-          {tenant.error && <p className="text-destructive">Бръснарницата не е намерена.</p>}
+          {tenant.error && <p className="text-destructive">Салонът не е намерен.</p>}
           {(tenant.isLoading || services.isLoading) && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-20" />)}</div>}
           {services.error && <p className="text-destructive">{(services.error as Error).message}</p>}
           <div className="space-y-2">
@@ -252,14 +266,14 @@ function BookingPage() {
         </section>
 
         <section>
-          <h2 className="section-title">2. Бръснар</h2>
+          <h2 className="section-title">2. {cat.staff}</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {barbers.length > 1 && (
               <button onClick={() => setStaffId(ANY)} className="choice !items-start gap-3 text-left" data-active={anyBarber}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 text-primary"><Users className="size-5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Без предпочитание</span>
-                  <span className="mt-0.5 block text-sm text-muted-foreground">Първият свободен бръснар — най-много свободни часове</span>
+                  <span className="mt-0.5 block text-sm text-muted-foreground">Първият свободен — най-много свободни часове</span>
                 </span>
               </button>
             )}
@@ -297,7 +311,7 @@ function BookingPage() {
           {dayOff ? (
             <p className="mt-3 rounded-xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
           ) : !serviceId || !staffId ? (
-            <p className="mt-3 text-sm text-muted-foreground">Избери услуга и бръснар, за да видиш свободните часове.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Избери услуга и {cat.staff.toLowerCase()}, за да видиш свободните часове.</p>
           ) : (
             <div className="mt-3 grid grid-cols-4 gap-2">
               {slots.map((s) => (

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin/approvals")({
   head: () => ({
     meta: [
       { title: "Одобрение на салони" },
-      { name: "description", content: "Преглед и одобрение на новорегистрирани бръснарници." },
+      { name: "description", content: "Преглед и одобрение на новорегистрирани салони." },
       { property: "og:title", content: "Одобрение на салони" },
       { property: "og:description", content: "Преглед и одобрение на нови салони." },
       { property: "og:type", content: "website" },

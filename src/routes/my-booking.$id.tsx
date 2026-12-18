@@ -89,7 +89,7 @@ function MyBooking() {
 
         {mode === "unsupported" && <p className="mt-4 text-sm text-muted-foreground">Този браузър не поддържа известия.</p>}
 
-        <Link to="/" className="mt-6 inline-flex text-sm font-semibold text-primary">Към бръснарниците →</Link>
+        <Link to="/" className="mt-6 inline-flex text-sm font-semibold text-primary">Към салоните →</Link>
       </div>
     </main>
   );

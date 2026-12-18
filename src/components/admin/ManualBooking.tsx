@@ -37,7 +37,7 @@ export function ManualBooking({ tenantId, date: initialDate, onClose }: { tenant
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!barber || !service) throw new Error("Изберете бръснар и услуга.");
+      if (!barber || !service) throw new Error("Изберете специалист и услуга.");
       if (!/^\d{2}:\d{2}$/.test(time)) throw new Error("Изберете час.");
       if (name.trim().length < 2) throw new Error("Въведете име на клиента.");
       const cleanPhone = phone.trim() ? normalizeBgPhone(phone) : null;
@@ -50,7 +50,7 @@ export function ManualBooking({ tenantId, date: initialDate, onClose }: { tenant
       // Older databases still require a phone: save the walk-in with an empty one.
       if (error?.code === "23502" && !cleanPhone) ({ error } = await supabase.from("appointments").insert({ ...row, client_phone: "" }));
       if (error) {
-        if (/slot_taken/.test(error.message)) throw new Error("Този час вече е зает при този бръснар.");
+        if (/slot_taken/.test(error.message)) throw new Error("Този час вече е зает при този специалист.");
         if (error.code === "42501") throw new Error("Нямате права да добавяте часове. Изпълнете SQL файла от 18.12.");
         throw new Error(error.message);
       }
@@ -70,7 +70,7 @@ export function ManualBooking({ tenantId, date: initialDate, onClose }: { tenant
         <button onClick={onClose} className="grid size-9 place-items-center rounded-full bg-muted" aria-label="Затвори"><X className="size-4" /></button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <select className="field" value={String(barber?.id ?? "")} onChange={(e) => { setStaffId(e.target.value); setTime(""); }} aria-label="Бръснар">
+        <select className="field" value={String(barber?.id ?? "")} onChange={(e) => { setStaffId(e.target.value); setTime(""); }} aria-label="Специалист">
           {barbers.map((b) => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
         </select>
         <select className="field" value={String(service?.id ?? "")} onChange={(e) => { setServiceId(e.target.value); setTime(""); }} aria-label="Услуга">

@@ -1,16 +1,16 @@
 {
   "id": "/",
-  "name": "Primo — бръснарници",
+  "name": "Primo — запиши час",
   "short_name": "Primo",
-  "description": "Намери бръснарница, запиши час и получавай напомняния.",
+  "description": "Намери салон, запиши час и получавай напомняния.",
   "lang": "bg",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0b0c",
-  "theme_color": "#0b0b0c",
+  "background_color": "#f6f6fb",
+  "theme_color": "#5b4cf0",
   "icons": [
     {
       "src": "/icon-192.png",

@@ -13,7 +13,7 @@ type Props = {
 const pin = (active: boolean) =>
   L.divIcon({
     className: "",
-    html: `<div class="map-pin" data-active="${active}"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg></span></div>`,
+    html: `<div class="map-pin" data-active="${active}"><span><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="currentColor"/></svg></span></div>`,
     iconSize: [44, 44],
     iconAnchor: [22, 44],
   });
@@ -25,7 +25,7 @@ function tooltipHtml(s: Tenant) {
   const n = Number(s.rating ?? 0);
   const r = Number.isFinite(n) && n > 0 ? n.toFixed(1) : null;
   const img = s.image_url?.trim() && /^https:\/\//.test(s.image_url) ? s.image_url : null;
-  const ph = `<div class="map-tip-ph"${img ? ' style="display:none"' : ""}>✂</div>`;
+  const ph = `<div class="map-tip-ph"${img ? ' style="display:none"' : ""}>${esc((s.name.replace(/^Primo Демо · /, "")[0] ?? "P").toUpperCase())}</div>`;
   return `<div class="map-tip">${
     img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">` : ""
   }${ph}<div class="map-tip-body"><strong>${esc(s.name)}</strong>${
@@ -64,6 +64,12 @@ export default function ShopMap({ shops, selectedId, user, onOpen }: Props) {
     const sel = shops.find((s) => s.id === selectedId);
     if (sel && user) m.fitBounds(L.latLngBounds([user, [sel.latitude!, sel.longitude!]]), { padding: [60, 60], maxZoom: 16 });
     else if (sel) m.setView([sel.latitude!, sel.longitude!], 15);
+    else if (shops.length) {
+      // Show every salon (and you) at once.
+      const pts: L.LatLngExpression[] = shops.map((s) => [s.latitude!, s.longitude!]);
+      if (user) pts.push(user);
+      m.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 15 });
+    }
   }, [shops, selectedId, user, onOpen]);
 
   return <div ref={el} className="h-full w-full" />;

@@ -32,7 +32,7 @@ export function foldLine(line: string) {
 export function buildIcs(b: CalendarBooking, now = new Date()) {
   const end = new Date(b.start.getTime() + b.minutes * 60_000);
   const title = `${b.service} — ${b.shop}`;
-  const details = [b.barber ? `При ${b.barber}.` : "", b.url ? `Бръснарницата: ${b.url}` : ""].filter(Boolean).join(" ");
+  const details = [b.barber ? `При ${b.barber}.` : "", b.url ? `Салонът: ${b.url}` : ""].filter(Boolean).join(" ");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

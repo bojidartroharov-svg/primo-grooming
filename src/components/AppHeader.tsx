@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Scissors, CalendarCheck, LayoutDashboard, ArrowLeft } from "lucide-react";
+import { CalendarCheck, LayoutDashboard, ArrowLeft } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { fetchTenant } from "@/lib/supabase";
 
 export function AppHeader({ mode, tenantId }: { mode: "client" | "admin"; tenantId?: string | undefined }) {
@@ -11,18 +12,16 @@ export function AppHeader({ mode, tenantId }: { mode: "client" | "admin"; tenant
         <button
           type="button"
           onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.href = "/"))}
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-card"
+          className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-card"
           aria-label="Назад"
         >
           <ArrowLeft className="size-5" />
         </button>
-        <div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-          <Scissors className="size-5" />
-        </div>
+        <Logo />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{mode === "admin" ? "Табло" : "Онлайн резервация"}</p>
           <h1 className="truncate font-display text-lg font-bold leading-tight">
-            {data?.name ?? "Gentlemen's Barber Sofia"}
+            {mode === "admin" ? (data?.name ?? "Табло") : "Primo"}
           </h1>
         </div>
         <Link

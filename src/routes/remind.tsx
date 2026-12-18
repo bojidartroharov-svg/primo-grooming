@@ -90,7 +90,7 @@ function Remind() {
         </div>
       )}
 
-      <Link to="/" className="mt-8 text-sm font-semibold text-primary">Към бръснарниците</Link>
+      <Link to="/" className="mt-8 text-sm font-semibold text-primary">Към салоните</Link>
     </main>
   );
 }

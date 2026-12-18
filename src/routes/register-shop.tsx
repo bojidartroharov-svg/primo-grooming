@@ -5,7 +5,8 @@ import { ArrowLeft, Check, Loader2, Store } from "lucide-react";
 import { clean, isBot } from "@/lib/antispam";
 import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { toast } from "sonner";
-import { PENDING_SHOP_KEY, supabase } from "@/lib/supabase";
+import { PENDING_CATEGORY_KEY, PENDING_SHOP_KEY, setMyCategory, supabase } from "@/lib/supabase";
+import { CATEGORIES, type CategoryId } from "@/lib/categories";
 
 import { normalizeBgPhone } from "@/lib/phone";
 import { REGISTER_SCHEDULE, registerErrorMessage, slugify, validateRegister, type RegisterInput } from "@/lib/register";
@@ -19,8 +20,8 @@ const PickMap = lazy(() => import("@/components/PickMap"));
 export const Route = createFileRoute("/register-shop")({
   head: () => ({
     meta: [
-      { title: "Регистрирай салон — онлайн резервации за бръснарници" },
-      { name: "description", content: "Регистрирай своята бръснарница, появи се на картата и приемай резервации онлайн." },
+      { title: "Регистрирай салон — онлайн резервации за салони" },
+      { name: "description", content: "Регистрирай своя салон, появи се на картата и приемай резервации онлайн." },
       { property: "og:title", content: "Регистрирай салон" },
       { property: "og:description", content: "Появи се на картата и приемай резервации онлайн." },
       { property: "og:type", content: "website" },
@@ -43,6 +44,7 @@ function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hp, setHp] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [category, setCategory] = useState<CategoryId>("barber");
   const search = Route.useSearch();
   const [plan, setPlan] = useState<PlanId>(search.plan ?? "pro");
   const [billing, setBilling] = useState<"monthly" | "yearly">(search.billing ?? "monthly");
@@ -76,7 +78,7 @@ function RegisterPage() {
             emailRedirectTo: `${window.location.origin}/admin/login`,
             // Kept on the account too, so the shop is created even if the owner
             // confirms the email on another device (e.g. the mail app on their phone).
-            data: { pending_shop: payload, pending_plan: { p_plan: plan, p_billing: billing } },
+            data: { pending_shop: payload, pending_plan: { p_plan: plan, p_billing: billing }, pending_category: category },
           },
         });
         if (authErr) throw authErr;
@@ -85,12 +87,14 @@ function RegisterPage() {
         if (!auth.session) {
           localStorage.setItem(PENDING_SHOP_KEY, JSON.stringify(payload));
           localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ p_plan: plan, p_billing: billing }));
+          localStorage.setItem(PENDING_CATEGORY_KEY, category);
           return "confirm";
         }
         const { error } = await supabase.rpc("register_shop", payload);
         if (error) throw error;
         const { error: planErr } = await supabase.rpc("set_my_plan", { p_plan: plan, p_billing: billing });
         if (planErr) console.error("Plan save error:", planErr);
+        await setMyCategory(category);
         return "done";
       } catch (err) {
         console.error("Registration error:", err);
@@ -163,6 +167,14 @@ function RegisterPage() {
 
         <section className="space-y-3">
           <h2 className="section-title flex items-center gap-2"><Store className="size-4" />Салон</h2>
+          <div className="space-y-1">
+            <span className="eyebrow">Вид *</span>
+            <div className="flex flex-wrap gap-2">
+              {CATEGORIES.map((c) => (
+                <button type="button" key={c.id} className="chip" data-active={category === c.id} onClick={() => setCategory(c.id)}>{c.one}</button>
+              ))}
+            </div>
+          </div>
           <label className="block space-y-1"><span className="eyebrow">Име на салона *</span>
             <input className="field" value={f.name} maxLength={100} onChange={set("name")} /><Err k="name" /></label>
           <label className="block space-y-1"><span className="eyebrow">Град *</span>

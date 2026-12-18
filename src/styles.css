@@ -44,8 +44,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --font-display: "Unbounded", sans-serif;
-  --font-sans: "Manrope", sans-serif;
+  --font-display: "Onest", "Manrope", sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -67,40 +67,40 @@
 
 :root, .dark {
   --radius: 0.875rem;
-  --background: oklch(0.141 0.005 285.8);
-  --foreground: oklch(0.97 0.005 80);
-  --card: oklch(0.21 0.006 285.9);
-  --card-foreground: oklch(0.97 0.005 80);
-  --popover: oklch(0.21 0.006 285.9);
-  --popover-foreground: oklch(0.97 0.005 80);
-  --primary: oklch(0.77 0.165 70);
-  --primary-foreground: oklch(0.141 0.005 285.8);
-  --secondary: oklch(0.274 0.006 286);
-  --secondary-foreground: oklch(0.97 0.005 80);
-  --muted: oklch(0.24 0.006 286);
-  --muted-foreground: oklch(0.705 0.015 286);
-  --accent: oklch(0.274 0.006 286);
-  --accent-foreground: oklch(0.97 0.005 80);
-  --destructive: oklch(0.66 0.21 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.74 0.17 150);
-  --success-foreground: oklch(0.16 0.02 150);
-  --border: oklch(0.274 0.006 286 / 80%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.8 0.15 75);
-  --chart-1: oklch(0.8 0.15 75);
-  --chart-2: oklch(0.74 0.17 150);
-  --chart-3: oklch(0.66 0.21 25);
+  --background: oklch(0.982 0.005 286);
+  --foreground: oklch(0.21 0.025 285);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.025 285);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.025 285);
+  --primary: oklch(0.53 0.235 278);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0.012 286);
+  --secondary-foreground: oklch(0.27 0.03 285);
+  --muted: oklch(0.955 0.008 286);
+  --muted-foreground: oklch(0.52 0.02 286);
+  --accent: oklch(0.94 0.035 282);
+  --accent-foreground: oklch(0.38 0.17 278);
+  --destructive: oklch(0.57 0.21 26);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.56 0.14 155);
+  --success-foreground: oklch(1 0 0);
+  --border: oklch(0.915 0.01 286);
+  --input: oklch(0.89 0.012 286);
+  --ring: oklch(0.53 0.235 278);
+  --chart-1: oklch(0.53 0.235 278);
+  --chart-2: oklch(0.56 0.14 155);
+  --chart-3: oklch(0.57 0.21 26);
   --chart-4: oklch(0.7 0.1 240);
   --chart-5: oklch(0.6 0.05 60);
-  --sidebar: oklch(0.2 0.006 60);
-  --sidebar-foreground: oklch(0.97 0.005 80);
-  --sidebar-primary: oklch(0.8 0.15 75);
-  --sidebar-primary-foreground: oklch(0.16 0.01 60);
-  --sidebar-accent: oklch(0.27 0.008 60);
-  --sidebar-accent-foreground: oklch(0.97 0.005 80);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.8 0.15 75);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.21 0.025 285);
+  --sidebar-primary: oklch(0.53 0.235 278);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.012 286);
+  --sidebar-accent-foreground: oklch(0.21 0.025 285);
+  --sidebar-border: oklch(0.915 0.01 286);
+  --sidebar-ring: oklch(0.53 0.235 278);
 }
 
 @layer base {
@@ -117,20 +117,20 @@
 
 @layer components {
   .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground; }
-  .section-title { @apply mb-3 font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground; }
-  .fab { @apply grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition active:scale-95; }
-  .field { @apply h-12 w-full rounded-xl border border-input bg-card px-4 text-base text-foreground outline-none [color-scheme:dark] placeholder:text-muted-foreground focus:border-primary; }
+  .section-title { @apply mb-3 font-display text-base font-bold text-foreground; }
+  .fab { @apply grid size-11 place-items-center rounded-full bg-primary text-primary-foreground transition active:scale-95; }
+  .field { @apply h-12 w-full rounded-xl border border-input bg-card px-4 text-base text-foreground outline-none [color-scheme:light] placeholder:text-muted-foreground focus:border-primary; }
   .choice { @apply flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 transition active:scale-[0.99] data-[active=true]:border-primary data-[active=true]:bg-primary/10; }
   /*old*/ .slot-old { @apply h-11 rounded-xl border border-border bg-card text-sm font-semibold tabular-nums transition data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground disabled:cursor-not-allowed disabled:line-through disabled:opacity-30; }
-  .btn-primary { @apply inline-flex h-14 items-center justify-center rounded-2xl bg-primary px-6 font-display text-sm font-bold uppercase tracking-wider text-primary-foreground transition active:scale-[0.98] disabled:opacity-40; }
+  .btn-primary { @apply inline-flex h-13 items-center justify-center rounded-2xl bg-primary px-6 font-display text-base font-bold text-primary-foreground transition active:scale-[0.98] disabled:opacity-40; }
   .btn-success { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-success/15 font-semibold text-success transition active:scale-95 disabled:opacity-50; }
   .btn-danger { @apply inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-destructive/15 font-semibold text-destructive transition active:scale-95 disabled:opacity-50; }
-  .card-appt { @apply rounded-2xl border border-border border-l-4 border-l-primary bg-card p-4 data-[status=completed]:border-l-success data-[status=canceled]:border-l-destructive data-[status=canceled]:opacity-60; }
+  .card-appt { @apply rounded-2xl rounded-l-none border border-border border-l-4 border-l-primary bg-card p-4 data-[status=completed]:border-l-success data-[status=canceled]:border-l-destructive data-[status=canceled]:opacity-60; }
   .badge { @apply shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary data-[status=completed]:bg-success/15 data-[status=completed]:text-success data-[status=canceled]:bg-destructive/15 data-[status=canceled]:text-destructive; }
 }
 
 @layer components {
-  .map-pin { @apply grid size-10 place-items-center rounded-full rounded-br-none border-2 border-background bg-secondary text-foreground shadow-lg rotate-45 transition; }
+  .map-pin { @apply grid size-10 place-items-center rounded-full rounded-br-none border-2 border-white bg-card text-primary shadow-md rotate-45 transition; }
   .map-pin span { @apply -rotate-45 text-base; }
   .map-pin[data-active="true"] { @apply scale-125 bg-primary text-primary-foreground; }
   .leaflet-container { @apply font-sans; }
@@ -161,19 +161,24 @@
 .hp-field { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
 @layer components {
-  .glass { @apply rounded-2xl border border-border bg-card/90 shadow-2xl backdrop-blur-md; }
-  .lift { @apply transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.01] hover:border-primary/40; }
-  .btn-primary { @apply shadow-lg shadow-primary/20 hover:brightness-110; }
-  .slot { @apply relative h-11 rounded-full border border-border bg-secondary text-sm font-semibold tabular-nums transition hover:border-primary/60 hover:bg-primary/10 data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-[0_0_18px_var(--primary)] disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted/40 disabled:text-muted-foreground disabled:line-through disabled:opacity-50 disabled:hover:bg-muted/40; }
-  .choice { @apply hover:border-primary/40 data-[active=true]:shadow-[0_0_0_1px_var(--primary),0_8px_30px_-10px_var(--primary)]; }
-  .status-open { @apply inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success; }
-  .status-open::before { content: ""; @apply size-2 rounded-full bg-success shadow-[0_0_8px_var(--success)] animate-pulse; }
-  .status-closed { @apply inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive; }
-  .status-closed::before { content: ""; @apply size-2 rounded-full bg-destructive; }
+  .glass { @apply rounded-2xl border border-border bg-card shadow-sm; }
+  .lift { @apply transition hover:border-primary/40 hover:shadow-md; }
+  .btn-primary { @apply hover:brightness-110; }
+  .slot { @apply relative h-11 rounded-full border border-border bg-secondary text-sm font-semibold tabular-nums transition hover:border-primary/60 hover:bg-primary/10 data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground disabled:cursor-not-allowed disabled:border-transparent disabled:bg-muted/40 disabled:text-muted-foreground disabled:line-through disabled:opacity-50 disabled:hover:bg-muted/40; }
+  .choice { @apply hover:border-primary/40 data-[active=true]:shadow-[0_0_0_1px_var(--primary)]; }
+  .status-open { @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success; }
+  .status-open::before { content: ""; @apply size-1.5 rounded-full bg-success; }
+  .status-closed { @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground; }
+  .status-closed::before { content: ""; @apply size-1.5 rounded-full bg-muted-foreground; }
   .skeleton { @apply animate-pulse rounded-2xl bg-muted; }
-  .map-pin { @apply size-11 border-primary/70 bg-background text-primary shadow-[0_6px_20px_-4px_var(--primary)]; }
+  .map-pin { @apply size-11 border-white bg-card text-primary shadow-md; }
   .map-pin[data-active="true"] { @apply bg-primary text-primary-foreground; }
-  .leaflet-popup-content-wrapper, .leaflet-tooltip.map-tip-wrap { @apply border border-border bg-card/85 backdrop-blur-md; }
+  .leaflet-popup-content-wrapper, .leaflet-tooltip.map-tip-wrap { @apply border border-border bg-card; }
   .leaflet-control-attribution { @apply !bg-background/70 !text-muted-foreground; }
   .leaflet-control-attribution a { @apply !text-primary; }
+}
+
+@layer components {
+  .chip { @apply inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:border-primary/50 data-[active=true]:border-primary data-[active=true]:bg-primary data-[active=true]:text-primary-foreground; }
+  .h-13 { height: 3.25rem; }
 }

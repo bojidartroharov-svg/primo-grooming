@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/calendar")({
         return new Response("Невалидна заявка.", { status: 400 });
 
       const { data: t } = await supabase.from("tenants").select("id,name,address,city,slug").eq("slug", shop).maybeSingle();
-      if (!t) return new Response("Няма такава бръснарница.", { status: 404 });
+      if (!t) return new Response("Няма такъв салон.", { status: 404 });
       const [{ data: s }, { data: b }] = await Promise.all([
         supabase.from("services").select("name,duration_minutes").eq("id", service).eq("tenant_id", t.id).maybeSingle(),
         staff ? supabase.from("staff").select("name").eq("id", staff).eq("tenant_id", t.id).maybeSingle() : Promise.resolve({ data: null }),

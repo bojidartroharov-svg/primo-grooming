@@ -8,7 +8,7 @@ export const Route = createFileRoute("/admin/login")({
   head: () => ({
     meta: [
       { title: "Вход за салони" },
-      { name: "description", content: "Вход в таблото за управление на бръснарницата." },
+      { name: "description", content: "Вход в таблото за управление на салона." },
       { property: "og:title", content: "Вход за салони" },
       { property: "og:description", content: "Вход в таблото за управление." },
       { property: "og:type", content: "website" },

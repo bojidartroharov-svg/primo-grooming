@@ -17,6 +17,7 @@ import { ManualBooking } from "@/components/admin/ManualBooking";
 import { OwnerAlerts } from "@/components/admin/OwnerAlerts";
 import { AskForReview } from "@/components/admin/AskForReview";
 import { newIds } from "@/lib/owner-alerts";
+import { CATEGORIES, isCategory } from "@/lib/categories";
 import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import {
   fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatPrice, signOutOwner, supabase, todayStr,
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/admin/")({
   head: () => ({
     meta: [
       { title: "Табло — график за деня" },
-      { name: "description", content: "Дневен график на часовете за бръснарите." },
+      { name: "description", content: "Дневен график на часовете на екипа." },
       { property: "og:title", content: "Табло — график за деня" },
       { property: "og:description", content: "Управление на резервациите за деня." },
       { property: "og:type", content: "website" },
@@ -188,7 +189,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
             <div className="mt-4 grid grid-cols-2 gap-2">
               <input type="date" className="field" value={date} onChange={(e) => setDate(e.target.value)} />
               <select className="field" value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-                <option value="all">Всички бръснари</option>
+                <option value="all">Целият екип</option>
                 {staff.data?.map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
               </select>
             </div>
@@ -307,7 +308,7 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
       const { error } = target === "shop"
         ? await supabase.from("tenants").update({ daily_schedule: week }).eq("id", tenantId)
         : await supabase.from("staff").update({ schedule: week }).eq("id", target).eq("tenant_id", tenantId);
-      if (error?.message.includes("schedule")) throw new Error("Липсва колона за графика на бръснарите — изпълнете SQL скрипта.");
+      if (error?.message.includes("schedule")) throw new Error("Липсва колона за графика на екипа — изпълнете SQL скрипта.");
       if (error) throw new Error(error.message);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["tenant"] }); qc.invalidateQueries({ queryKey: ["staff"] }); },
@@ -323,7 +324,7 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
         </select></label>
       {target !== "shop" && (
         <p className="text-xs text-muted-foreground">
-          {member?.schedule ? "Този бръснар има собствен график." : "Този бръснар използва графика на салона, докато не запазите собствен."}
+          {member?.schedule ? "Има собствен график." : "Използва графика на салона, докато не запазите собствен."}
           {member?.schedule && <button className="ml-2 text-primary underline" onClick={() => resetMember.mutate()}>Върни към графика на салона</button>}
         </p>
       )}
@@ -467,6 +468,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
   const [reviews, setReviews] = useState("");
   const [imgOk, setImgOk] = useState(true);
   const [phone, setPhone] = useState("");
+  const [category, setCategory] = useState("barber");
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -475,6 +477,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
     setImage(t.image_url ?? "");
     setPhone(t.phone ?? "");
     setReviews(t.google_reviews_url ?? "");
+    setCategory(t.category ?? "barber");
   }, [tenant.data]);
 
   const save = useMutation({
@@ -486,7 +489,7 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       if (img === false) throw new Error("Линкът към снимката трябва да започва с https://");
       if (rev === false) throw new Error("Линкът към отзивите трябва да започва с https://");
       const { error } = await supabase.from("tenants")
-        .update({ phone: ph, image_url: img, google_reviews_url: rev }).eq("id", tenantId);
+        .update({ phone: ph, image_url: img, google_reviews_url: rev, ...(tenant.data && "category" in tenant.data && isCategory(category) ? { category } : {}) }).eq("id", tenantId);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
@@ -497,6 +500,12 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
       <h2 className="font-display font-bold">Профил на салона</h2>
       <div className="grid aspect-video place-items-center overflow-hidden rounded-xl bg-muted text-4xl text-muted-foreground">
         {image && imgOk ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setImgOk(false)} /> : "✂"}
+      </div>
+      <div className="space-y-1">
+        <span className="eyebrow">Вид на салона</span>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((c) => <button type="button" key={c.id} className="chip" data-active={category === c.id} onClick={() => setCategory(c.id)}>{c.one}</button>)}
+        </div>
       </div>
       <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона</span>
         <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={phone} maxLength={20}
@@ -535,10 +544,10 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
   const change = useMutation({
     mutationFn: async () => {
       if (over > 0) {
-        if (keep.length !== planOf(plan).maxStaff) throw new Error(`Изберете точно ${planOf(plan).maxStaff} бръснар(я), които да останат.`);
+        if (keep.length !== planOf(plan).maxStaff) throw new Error(`Изберете точно ${planOf(plan).maxStaff} специалист(и), които да останат.`);
         const off = activeStaff.filter((s) => !keep.includes(String(s.id))).map((s) => s.id);
         const { error: e1 } = await supabase.from("staff").update({ active: false }).in("id", off).eq("tenant_id", tenantId);
-        if (e1) throw new Error("Неуспешно изключване на бръснарите. Опитайте отново.");
+        if (e1) throw new Error("Неуспешно изключване на специалистите. Опитайте отново.");
       }
       const { error } = await supabase.rpc("change_my_plan", { p_plan: plan, p_billing: billing });
       if (error) throw new Error("Неуспешна смяна на плана. Опитайте отново.");
@@ -575,13 +584,13 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
           <button type="button" key={p.id} className="choice !block text-left" data-active={plan === p.id} onClick={() => setPlan(p.id)}>
             <span className="block font-display font-bold">{p.name}{p.id === current.id && <span className="ml-1 text-xs text-muted-foreground">(текущ)</span>}</span>
             <span className="block text-sm text-muted-foreground">{formatEUR(billing === "yearly" ? yearlyPrice(p.monthly) : p.monthly)} / {billing === "yearly" ? "год." : "мес."}</span>
-            <span className="block text-xs text-muted-foreground">{p.maxStaff === Infinity ? "Неограничено бръснари" : `До ${p.maxStaff} бръснар${p.maxStaff > 1 ? "я" : ""}`}</span>
+            <span className="block text-xs text-muted-foreground">{p.maxStaff === Infinity ? "Неограничено специалисти" : `До ${p.maxStaff} ${p.maxStaff > 1 ? "специалисти" : "специалист"}`}</span>
           </button>
         ))}
       </div>
       {over > 0 && (
         <KeepPicker staff={activeStaff} max={planOf(plan).maxStaff} keep={keep} setKeep={setKeep}
-          note={`План ${planOf(plan).name} позволява до ${planOf(plan).maxStaff} бръснар${planOf(plan).maxStaff > 1 ? "я" : ""}. Изберете кои да останат — останалите ще бъдат скрити от записването.`} />
+          note={`План ${planOf(plan).name} позволява до ${planOf(plan).maxStaff} ${planOf(plan).maxStaff > 1 ? "специалисти" : "специалист"}. Изберете кои да останат — останалите ще бъдат скрити от записването.`} />
       )}
       {change.error && <p className="text-sm text-destructive">{(change.error as Error).message}</p>}
       {change.isSuccess && <p className="text-sm text-success">Планът е обновен.</p>}
@@ -641,7 +650,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const trim = useMutation({
     mutationFn: async () => {
       const max = planOf(planType).maxStaff;
-      if (keep.length !== max) throw new Error(`Изберете точно ${max} бръснар(я).`);
+      if (keep.length !== max) throw new Error(`Изберете точно ${max} специалист(и).`);
       const off = active.filter((s) => !keep.includes(String(s.id))).map((s) => s.id);
       const { error } = await supabase.from("staff").update({ active: false }).in("id", off).eq("tenant_id", tenantId);
       if (error) throw new Error("Неуспешно запазване. Опитайте отново.");
@@ -663,7 +672,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const save = useMutation({
     mutationFn: async (f: StaffForm) => {
       const name = f.name.trim();
-      if (!name) throw new Error("Въведете име на бръснаря.");
+      if (!name) throw new Error("Въведете име.");
       if (f.id == null && !canAddStaff(planType, active.length)) throw new Error("Достигнахте лимита на вашия план.");
       const avatar = f.avatar.trim();
       if (avatar && !/^https:\/\/\S+$/.test(avatar)) throw new Error("Линкът към снимката трябва да започва с https://");
@@ -680,7 +689,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
     mutationFn: async (s: Staff) => {
       if (!confirm(`Изтриване на ${s.name}?`)) return;
       const { error } = await supabase.from("staff").delete().eq("id", s.id).eq("tenant_id", tenantId);
-      if (error) throw new Error(error.message.includes("foreign key") ? "Бръснарят има записани часове и не може да бъде изтрит." : error.message);
+      if (error) throw new Error(error.message.includes("foreign key") ? "Специалистът има записани часове и не може да бъде изтрит." : error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["staff"] }),
   });
@@ -688,17 +697,17 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   return (
     <section className="mt-5 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-display font-bold">Бръснари / Екип</h2>
+        <h2 className="font-display font-bold">Екип</h2>
         {!form && canAdd && (
           <button className="btn-primary !h-10 !px-4 text-sm" onClick={() => { save.reset(); setForm(EMPTY_STAFF); }}>
-            <Plus className="size-4" />Добави бръснар
+            <Plus className="size-4" />Добави специалист
           </button>
         )}
       </div>
       {over > 0 && (
         <div className="space-y-2">
           <KeepPicker staff={active} max={planOf(planType).maxStaff} keep={keep} setKeep={setKeep}
-            note={`Вашият план (${planOf(planType).name}) позволява до ${planOf(planType).maxStaff} бръснар${planOf(planType).maxStaff > 1 ? "я" : ""}. Изберете кои да останат активни. Дотогава клиентите виждат само първите ${planOf(planType).maxStaff}.`} />
+            note={`Вашият план (${planOf(planType).name}) позволява до ${planOf(planType).maxStaff} ${planOf(planType).maxStaff > 1 ? "специалисти" : "специалист"}. Изберете кои да останат активни. Дотогава клиентите виждат само първите ${planOf(planType).maxStaff}.`} />
           {trim.error && <p className="text-sm text-destructive">{(trim.error as Error).message}</p>}
           <button className="btn-primary w-full" disabled={trim.isPending} onClick={() => trim.mutate()}>{trim.isPending ? "Запазване…" : "Запази избора"}</button>
         </div>
@@ -706,14 +715,14 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       {toggle.error && <p className="text-sm text-destructive">{(toggle.error as Error).message}</p>}
       {!canAdd && !form && (
         <Link to="/pricing" className="block rounded-2xl border border-primary/40 bg-primary/10 p-4 text-sm font-semibold text-primary">
-          {planType === "starter" ? "Преминете към Про план (€20/месец) за до 5 бръснаря" : "Преминете към Премиум план (€35/месец) за неограничен брой бръснари"}
+          {planType === "starter" ? "Преминете към Про план (€20/месец) за до 5 специалисти" : "Преминете към Премиум план (€35/месец) за неограничен брой специалисти"}
         </Link>
       )}
 
       {form && (
         <div className="space-y-3 rounded-2xl border-2 border-primary/50 bg-card p-5">
-          <p className="font-semibold">{form.id == null ? "Нов бръснар" : "Редакция"}</p>
-          <label className="block space-y-1"><span className="eyebrow">Име на бръснаря *</span>
+          <p className="font-semibold">{form.id == null ? "Нов специалист" : "Редакция"}</p>
+          <label className="block space-y-1"><span className="eyebrow">Име *</span>
             <input className="field" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label className="block space-y-1"><span className="eyebrow">Описание / Характеристика (по избор)</span>
             <textarea className="field !h-24 py-2" value={form.bio} maxLength={500} placeholder="10 години опит, класически бръснения…"
@@ -731,7 +740,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       {staff.isLoading && <p className="text-muted-foreground">Зареждане…</p>}
       {staff.error && <p className="text-destructive">{(staff.error as Error).message}</p>}
       {remove.error && <p className="text-sm text-destructive">{(remove.error as Error).message}</p>}
-      {staff.data?.length === 0 && <p className="py-6 text-center text-muted-foreground">Все още няма добавени бръснари.</p>}
+      {staff.data?.length === 0 && <p className="py-6 text-center text-muted-foreground">Все още няма добавени специалисти.</p>}
       <ul className="space-y-3">
         {staff.data?.map((s) => (
           <li key={s.id} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4" style={{ opacity: s.active === false ? 0.55 : 1 }}>

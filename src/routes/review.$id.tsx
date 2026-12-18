@@ -45,7 +45,7 @@ function ReviewPage() {
   }
   return (
     <Shell>
-      <p className="eyebrow">{shop.data?.name ?? "Твоят бръснар"}</p>
+      <p className="eyebrow">{shop.data?.name ?? "Твоят салон"}</p>
       <h1 className="mt-1 font-display text-2xl font-bold">Как беше?</h1>
       <div className="mt-5 flex justify-center gap-2" role="radiogroup" aria-label="Оценка">
         {[1, 2, 3, 4, 5].map((n) => (

@@ -3,14 +3,14 @@ import { LegalPage } from "@/components/LegalPage";
 import { OPERATOR } from "@/lib/legal";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({ meta: [{ title: "Общи условия — Primo" }, { name: "description", content: "Условия за ползване на Primo от бръснарници." }] }),
+  head: () => ({ meta: [{ title: "Общи условия — Primo" }, { name: "description", content: "Условия за ползване на Primo от салони." }] }),
   component: Terms,
 });
 
 function Terms() {
   return (
     <LegalPage title="Общи условия за салони">
-      <p>Тези условия уреждат ползването на Primo от бръснарници и салони („Салон“). Primo се предоставя от {OPERATOR.name}, ЕИК {OPERATOR.eik} („Primo“).</p>
+      <p>Тези условия уреждат ползването на Primo от бръснарници, фризьорски, маникюрни и козметични салони („Салон“). Primo се предоставя от {OPERATOR.name}, ЕИК {OPERATOR.eik} („Primo“).</p>
 
       <h2>1. Услугата</h2>
       <p>Primo дава на Салона профил в каталога, онлайн резервации, панел за управление на часовете, напомняния и отзиви от клиенти. Функциите на всеки план са описани на страницата <Link to="/pricing" className="text-primary">Цени и планове</Link>.</p>

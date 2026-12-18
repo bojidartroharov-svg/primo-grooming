@@ -6,17 +6,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function buildManifest(startUrl = "/") {
   return {
     id: "/",
-    name: "Primo — бръснарници",
+    name: "Primo — запиши час",
     short_name: "Primo",
-    description: "Намери бръснарница, запиши час и получавай напомняния.",
+    description: "Намери салон, запиши час и получавай напомняния.",
     lang: "bg",
     dir: "ltr",
     start_url: startUrl,
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#0b0b0c",
-    theme_color: "#0b0b0c",
+    background_color: "#f6f6fb",
+    theme_color: "#5b4cf0",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

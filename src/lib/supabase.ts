@@ -13,7 +13,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 export type Tenant = { id: string; name: string; slug: string; phone: string | null; city: string | null; address?: string | null; latitude?: number | null; longitude?: number | null;
   opening_time?: string | null; closing_time?: string | null; working_days?: number[] | null; slot_interval_minutes?: number | null;
   daily_schedule?: import("./slots").WeekSchedule | null; status?: string | null; owner_id?: string | null; rating?: number | null; google_reviews_url?: string | null; image_url?: string | null;
-  plan_type?: string | null; billing_period?: string | null; subscription_status?: string | null; review_count?: number | null };
+  plan_type?: string | null; billing_period?: string | null; subscription_status?: string | null; review_count?: number | null; category?: string | null;
+  services?: { name: string; price_bgn: number; duration_minutes: number }[] };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
 export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null; active?: boolean | null };
 export type Appointment = {
@@ -37,7 +38,7 @@ export const fetchTenant = (id: string = TENANT_ID) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("id", id).single());
 export const fetchTenantBySlug = (slug: string) =>
   unwrap<Tenant>(supabase.from("tenants").select("*").eq("slug", slug).single());
-export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*").eq("status", "approved").eq("subscription_status", "active").order("name").abortSignal(AbortSignal.timeout(8000)));
+export const fetchTenants = () => unwrap<Tenant[]>(supabase.from("tenants").select("*,services(name,price_bgn,duration_minutes)").eq("status", "approved").eq("subscription_status", "active").order("name").abortSignal(AbortSignal.timeout(8000)));
 /** Shop + its services + its barbers in one request (one round-trip instead of two). */
 export async function fetchShopPage(slug: string) {
   const row = await unwrap<Tenant & { services: Service[]; staff: Staff[] }>(
@@ -131,10 +132,24 @@ export async function finishPendingRegistration() {
   const { error } = await supabase.rpc("register_shop", pending.shop);
   if (error) { console.error("Pending registration error:", error); return false; }
   if (pending.plan) await supabase.rpc("set_my_plan", pending.plan);
+  const { data: u } = await supabase.auth.getUser();
+  const category = localStorage.getItem(PENDING_CATEGORY_KEY) ?? (u.user?.user_metadata as { pending_category?: string } | undefined)?.pending_category;
+  if (category) await setMyCategory(category);
   localStorage.removeItem(PENDING_SHOP_KEY);
   localStorage.removeItem("pending_shop_plan");
-  await supabase.auth.updateUser({ data: { pending_shop: null, pending_plan: null } });
+  localStorage.removeItem(PENDING_CATEGORY_KEY);
+  await supabase.auth.updateUser({ data: { pending_shop: null, pending_plan: null, pending_category: null } });
   return true;
+}
+
+export const PENDING_CATEGORY_KEY = "pending_shop_category";
+
+/** Salon type (barbershop, hair, nails…) for the signed-in owner's salon. Ignored if the column isn't there yet. */
+export async function setMyCategory(category: string) {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return;
+  const { error } = await supabase.from("tenants").update({ category }).eq("owner_id", data.user.id);
+  if (error) console.error("Category save error:", error.code);
 }
 
 export async function signOutOwner() {

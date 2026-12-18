@@ -6,9 +6,9 @@ import { formatEUR, PLANS, yearlyPrice } from "@/lib/plans";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Цени и планове за бръснарници — от €10/месец" },
+      { title: "Цени и планове за салони — от €10/месец" },
       { name: "description", content: "Изберете план Старт, Про или Премиум и приемайте онлайн резервации. Годишно плащане — 2 месеца безплатно." },
-      { property: "og:title", content: "Цени и планове за бръснарници" },
+      { property: "og:title", content: "Цени и планове за салони" },
       { property: "og:description", content: "Старт €10, Про €20, Премиум €35 на месец." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
