@@ -8,7 +8,7 @@ const OTHER = /^0[2-9]\d{7}$/;
 
 /** "0XXXXXXXXX" for a valid Bulgarian number, otherwise null. */
 export function normalizeBgPhone(input: string): string | null {
-  let n = input.trim().replace(/[\s\-().\/]/g, "");
+  let n = input.trim().replace(/[\s\-()./]/g, "");
   if (n.startsWith("+359")) n = "0" + n.slice(4);
   else if (n.startsWith("00359")) n = "0" + n.slice(5);
   else if (/^359\d{8,9}$/.test(n)) n = "0" + n.slice(3);

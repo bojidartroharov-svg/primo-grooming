@@ -62,7 +62,7 @@ function EmailLogin({ next }: { next: string }) {
     );
   }
   return (
-    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+    <form className="space-y-2" noValidate onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <input className="field" type="email" autoComplete="email" placeholder="ime@primer.bg" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border bg-card font-semibold transition hover:border-foreground/30" disabled={busy}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}Продължи с имейл
