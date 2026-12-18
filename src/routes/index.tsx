@@ -172,6 +172,7 @@ function Home() {
         <InstallAppButton className="mb-6" />
         <p className="text-sm text-muted-foreground">Имаш салон?</p>
         <Link to="/register-shop" className="mt-2 inline-flex font-display text-sm font-bold text-primary">Регистрирай салон →</Link>
+        <Link to="/admin/login" className="mt-2 block text-xs font-semibold text-muted-foreground hover:text-primary">Вход за салони и служители</Link>
         <Link to="/pricing" className="mt-2 block text-xs font-semibold text-muted-foreground hover:text-primary">Цени и планове</Link>
         <p className="mt-4 flex justify-center gap-4 text-xs text-muted-foreground">
           <Link to="/privacy" className="hover:text-primary">Поверителност</Link>

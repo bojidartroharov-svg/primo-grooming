@@ -184,6 +184,17 @@ function Me() {
           {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
           <button className="btn-primary !h-11 w-full" disabled={save.isPending} onClick={() => save.mutate()}>Запази</button>
         </section>
+
+        {!isPro.data && (
+          <section className="rounded-2xl border border-border bg-card p-4 text-sm">
+            <p className="font-semibold">Салонът ти е с друг имейл?</p>
+            <p className="mt-1 text-muted-foreground">Излез от клиентския профил и влез като салон.</p>
+            <button className="mt-3 font-semibold text-primary"
+              onClick={async () => { await supabase.auth.signOut(); qc.clear(); void navigate({ to: "/admin/login" }); }}>
+              Вход за салони и служители →
+            </button>
+          </section>
+        )}
       </main>
     </div>
   );
