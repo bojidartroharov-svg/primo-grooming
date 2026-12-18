@@ -31,10 +31,10 @@ export function OwnerAlerts({ tenantId }: { tenantId: string }) {
   };
 
   if (state === "enabled") {
-    return <p className="mt-3 flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground"><Check className="size-4 text-primary" />Известията за нови резервации са включени на този телефон.</p>;
+    return <p className="mt-3 flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground"><Check className="size-4 text-primary" />Известията за нови резервации са включени на този телефон.</p>;
   }
   return (
-    <div className="mt-3 rounded-xl border border-primary/40 bg-card px-4 py-3">
+    <div className="mt-3 rounded-2xl border border-primary/30 bg-accent px-4 py-3">
       {mode === "ios" ? (
         <p className="text-sm">
           <b>Известия за нови резервации на iPhone:</b> натисни „Споделяне“ → „Добави към началния екран“, отвори Primo от иконата, влез и натисни бутона тук.

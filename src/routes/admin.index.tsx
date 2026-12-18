@@ -158,20 +158,20 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
       <AppHeader mode="admin" tenantId={tenantId} />
       <main className="mx-auto max-w-xl px-4 py-5">
         {superAdmin && (
-          <Link to="/admin/approvals" className="mb-3 flex items-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-3 text-sm font-semibold text-primary">
+          <Link to="/admin/approvals" className="mb-3 flex items-center gap-2 rounded-full border border-primary/40 bg-card px-4 py-3 text-sm font-semibold text-primary">
             <ShieldCheck className="size-4" />Одобрение на салони
           </Link>
         )}
         <SubscriptionBanner tenantId={tenantId} />
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-5 gap-1 rounded-xl bg-card p-1 text-xs sm:text-sm">
+          <div className="grid flex-1 grid-cols-5 gap-1 rounded-full border border-border bg-card p-1 text-xs sm:text-sm">
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "services"} onClick={() => setTab("services")}>Услуги</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
             <button className="slot !h-9 !border-0 !px-1" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
           </div>
-          <button onClick={logout} className="grid size-11 place-items-center rounded-xl bg-card text-muted-foreground" aria-label="Изход">
+          <button onClick={logout} className="grid size-11 place-items-center rounded-full bg-card text-muted-foreground" aria-label="Изход">
             <LogOut className="size-4" />
           </button>
         </div>
@@ -366,7 +366,7 @@ function HoursSettings({ tenantId }: { tenantId: string }) {
           <p className="text-xs text-muted-foreground">Избрани: {times.length} часа</p>
         </>
       ) : (
-        <p className="rounded-xl bg-muted p-4 text-center text-sm text-muted-foreground">Почивен ден</p>
+        <p className="rounded-2xl bg-muted p-4 text-center text-sm text-muted-foreground">Почивен ден</p>
       )}
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
@@ -448,7 +448,7 @@ function ServicesManager({ tenantId }: { tenantId: string }) {
               <p className="font-semibold">{s.name}</p>
               <p className="text-sm text-muted-foreground">{s.duration_minutes} мин</p>
             </div>
-            <span className="font-display font-bold text-primary">{formatPrice(s.price_bgn)}</span>
+            <span className="font-display font-bold">{formatPrice(s.price_bgn)}</span>
             <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
               onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, duration: String(s.duration_minutes), price: String(s.price_bgn) }); }}>
               <Pencil className="size-4" /></button>
@@ -575,7 +575,7 @@ function PlanSettings({ tenantId }: { tenantId: string }) {
           </div>
         );
       })()}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-background p-1 text-sm">
+      <div className="grid grid-cols-2 gap-1 rounded-full border border-border bg-background p-1 text-sm">
         <button type="button" className="slot !h-9 !border-0" data-active={billing === "monthly"} onClick={() => setBilling("monthly")}>Месечно</button>
         <button type="button" className="slot !h-9 !border-0" data-active={billing === "yearly"} onClick={() => setBilling("yearly")}>Годишно</button>
       </div>

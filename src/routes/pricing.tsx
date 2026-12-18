@@ -23,7 +23,7 @@ function PricingPage() {
     <div className="min-h-dvh pb-12">
       <header className="border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          <Link to="/" className="grid size-10 place-items-center rounded-xl bg-card" aria-label="Назад"><ArrowLeft className="size-5" /></Link>
+          <Link to="/" className="grid size-10 place-items-center rounded-full bg-card" aria-label="Назад"><ArrowLeft className="size-5" /></Link>
           <h1 className="font-display text-lg font-bold">Планове</h1>
         </div>
       </header>

@@ -209,7 +209,7 @@ function BookingPage() {
       <AppHeader mode="client" tenantId={tid} />
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
         {isDemoSlug(slug) && (
-          <p className="rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
+          <p className="rounded-2xl border border-primary/30 bg-accent px-4 py-3 text-sm">
             <b>Демо салон.</b> Това не е истински салон — показва как изглежда Primo за клиентите.
           </p>
         )}
@@ -222,7 +222,7 @@ function BookingPage() {
             <p className="text-xs font-semibold text-muted-foreground">{cat.one}</p>
             <h1 className="font-display text-xl font-extrabold leading-tight">{t.name}</h1>
             {!!reviews.data?.length && (
-              <p className="mt-1 flex items-center gap-1 text-sm font-bold"><Star className="size-4 text-primary" fill="currentColor" />{avg.toFixed(1)}
+              <p className="mt-1 flex items-center gap-1 text-sm font-bold"><Star className="size-4" fill="currentColor" />{avg.toFixed(1)}
                 <span className="font-normal text-muted-foreground">({reviews.data.length} отзива)</span></p>
             )}
             {(t.address ?? t.city) && <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{t.address ?? t.city}</p>}
@@ -259,7 +259,7 @@ function BookingPage() {
                   <p className="font-semibold">{s.name}</p>
                   <p className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" />{s.duration_minutes} мин</p>
                 </div>
-                <span className="font-display font-bold text-primary">{formatPrice(s.price_bgn)}</span>
+                <span className="font-display font-bold">{formatPrice(s.price_bgn)}</span>
               </button>
             ))}
           </div>
@@ -309,7 +309,7 @@ function BookingPage() {
             <input type="date" className="field !h-9 !w-auto !text-sm" value={date} min={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
           {dayOff ? (
-            <p className="mt-3 rounded-xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
+            <p className="mt-3 rounded-2xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
           ) : !serviceId || !staffId ? (
             <p className="mt-3 text-sm text-muted-foreground">Избери услуга и {cat.staff.toLowerCase()}, за да видиш свободните часове.</p>
           ) : (

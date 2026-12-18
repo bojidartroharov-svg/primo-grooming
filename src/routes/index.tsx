@@ -122,7 +122,7 @@ function Home() {
         </div>
 
         {showDemo && (
-          <button className="w-full rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground" onClick={() => setShowDemo(demoModeFromUrl("?demo=0"))}>
+          <button className="w-full rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground" onClick={() => setShowDemo(demoModeFromUrl("?demo=0"))}>
             Демо режим · Скрий демо салоните
           </button>
         )}
@@ -199,7 +199,7 @@ function ShopCard({ s }: { s: ShopRow }) {
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 font-display text-lg font-bold leading-snug">{s.name}</h3>
           {s.rating ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold"><Star className="size-4 text-primary" fill="currentColor" />{s.rating.toFixed(1)}
+            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold"><Star className="size-4" fill="currentColor" />{s.rating.toFixed(1)}
               <span className="font-normal text-muted-foreground">({s.review_count})</span></span>
           ) : <span className="shrink-0 text-xs font-semibold text-muted-foreground">Нов</span>}
         </div>

@@ -143,14 +143,14 @@ function RegisterPage() {
     <div className="min-h-dvh pb-10">
       <header className="border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-          <Link to="/" className="grid size-10 place-items-center rounded-xl bg-card" aria-label="Назад"><ArrowLeft className="size-5" /></Link>
+          <Link to="/" className="grid size-10 place-items-center rounded-full bg-card" aria-label="Назад"><ArrowLeft className="size-5" /></Link>
           <h1 className="font-display text-lg font-bold">Регистрирай салон</h1>
         </div>
       </header>
       <form onSubmit={submit} noValidate className="mx-auto max-w-xl space-y-6 px-4 py-6">
         <section className="space-y-3">
           <h2 className="section-title">План *</h2>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1 text-sm">
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-border bg-card p-1 text-sm">
             <button type="button" className="slot !h-9 !border-0" data-active={billing === "monthly"} onClick={() => setBilling("monthly")}>Месечно</button>
             <button type="button" className="slot !h-9 !border-0" data-active={billing === "yearly"} onClick={() => setBilling("yearly")}>Годишно (2 м. безплатно)</button>
           </div>
@@ -188,7 +188,7 @@ function RegisterPage() {
         <section className="space-y-3">
           <h2 className="section-title">Местоположение *</h2>
           <p className="text-sm text-muted-foreground">Докосни картата, за да поставиш точката на салона.</p>
-          <div className="relative z-0 h-72 w-full overflow-hidden rounded-xl border border-border bg-card">
+          <div className="relative z-0 h-72 w-full overflow-hidden rounded-2xl border border-border bg-card">
             {mounted && (
               <Suspense fallback={null}>
                 <PickMap value={coords} onPick={([la, ln]) => setF((p) => ({ ...p, lat: la.toFixed(6), lng: ln.toFixed(6) }))} />

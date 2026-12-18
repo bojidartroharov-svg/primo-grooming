@@ -75,11 +75,11 @@ function ApprovalsPage() {
         </div>
         <div className="flex gap-2">
           {owner.tenant && <Link to="/admin" className="slot !h-10 px-3 text-sm">Моят салон</Link>}
-          <button onClick={logout} className="grid size-10 place-items-center rounded-xl bg-card text-muted-foreground" aria-label="Изход"><LogOut className="size-4" /></button>
+          <button onClick={logout} className="grid size-10 place-items-center rounded-full bg-card text-muted-foreground" aria-label="Изход"><LogOut className="size-4" /></button>
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
+      <div className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-border bg-card p-1">
         <button className="slot !h-9 !border-0" data-active={filter === "pending"} onClick={() => setFilter("pending")}>Чакащи</button>
         <button className="slot !h-9 !border-0" data-active={filter === "all"} onClick={() => setFilter("all")}>Всички</button>
       </div>

@@ -12,7 +12,7 @@ export function AppHeader({ mode, tenantId }: { mode: "client" | "admin"; tenant
         <button
           type="button"
           onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.href = "/"))}
-          className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-card"
+          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card"
           aria-label="Назад"
         >
           <ArrowLeft className="size-5" />
