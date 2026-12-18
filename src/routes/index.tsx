@@ -5,6 +5,8 @@ import { Home as HomeIcon, LayoutDashboard, MapPin, Navigation, Scissors, Search
 import { distanceMeters, fetchTenants, formatDistance, serverPrefetch } from "@/lib/supabase";
 import { Rating } from "@/components/Rating";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { fetchRatings } from "@/lib/reviews";
+import { demoModeFromUrl, isDemoSlug } from "@/lib/demo";
 import { openStatus } from "@/lib/slots";
 
 function OpenBadge({ week }: { week: Parameters<typeof openStatus>[0] }) {
@@ -39,6 +41,9 @@ function Home() {
   const [geo, setGeo] = useState<"pending" | "ok" | "denied">("pending");
   const [selected, setSelected] = useState<string>();
   const [q, setQ] = useState("");
+  const [showDemo, setShowDemo] = useState(false);
+  const ratings = useQuery({ queryKey: ["ratings"], queryFn: fetchRatings, staleTime: 5 * 60_000 });
+  useEffect(() => setShowDemo(demoModeFromUrl(window.location.search)), []);
 
   useEffect(() => {
     setMounted(true);
@@ -53,11 +58,13 @@ function Home() {
   const all = useMemo(
     () =>
       (tenants ?? [])
-        .filter((t) => t.latitude != null && t.longitude != null)
-        .map((t) => ({ ...t, latitude: Number(t.latitude), longitude: Number(t.longitude),
+        .filter((t) => t.latitude != null && t.longitude != null && (showDemo || !isDemoSlug(t.slug)))
+        // Only verified ratings (real clients' reviews); the old self-entered number is ignored.
+        .map((t) => ({ ...t, rating: ratings.data?.[t.id]?.avg ?? null, review_count: ratings.data?.[t.id]?.count ?? null,
+          latitude: Number(t.latitude), longitude: Number(t.longitude),
           distance: user ? distanceMeters(user, [Number(t.latitude), Number(t.longitude)]) : null }))
         .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0)),
-    [tenants, user],
+    [tenants, user, showDemo, ratings.data],
   );
   const shops = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -124,7 +131,7 @@ function Home() {
         {current && (
           <div id="nearest" className="lift glass scroll-mt-4 !rounded-3xl !border-2 !border-primary/60 p-5">
             {current.id === nearestId && <p className="eyebrow !text-primary">Най-близо до теб</p>}
-            <div className="mt-1 flex items-start justify-between gap-2"><h2 className="font-display text-xl font-bold">{current.name}</h2><OpenBadge week={current.daily_schedule} /></div>
+            <div className="mt-1 flex items-start justify-between gap-2"><h2 className="font-display text-xl font-bold">{current.name}{isDemoSlug(current.slug) && <DemoTag />}</h2><OpenBadge week={current.daily_schedule} /></div>
             <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
               <MapPin className="mt-0.5 size-4 shrink-0" />{current.address ?? current.city}
             </p>
@@ -134,7 +141,7 @@ function Home() {
               </a>
             )}
             {current.distance != null && <p className="mt-2 font-semibold text-primary">{formatDistance(current.distance)}</p>}
-            <Rating rating={current.rating} url={current.google_reviews_url} />
+            <Rating rating={current.rating} count={current.review_count} url={current.google_reviews_url} />
             {geo === "denied" && <p className="mt-2 text-xs text-muted-foreground">Разреши достъп до местоположението, за да видиш разстоянието.</p>}
             <Link to="/book/$slug" params={{ slug: current.slug }} className="btn-primary mt-4 w-full">Запиши час</Link>
           </div>
@@ -143,13 +150,13 @@ function Home() {
         {others.map((s) => (
           <div key={s.id} className="lift glass p-4">
             <button className="w-full text-left" onClick={() => setSelected(s.id)}>
-              <span className="flex items-start justify-between gap-2"><h3 className="font-display font-bold">{s.name}</h3><OpenBadge week={s.daily_schedule} /></span>
+              <span className="flex items-start justify-between gap-2"><h3 className="font-display font-bold">{s.name}{isDemoSlug(s.slug) && <DemoTag />}</h3><OpenBadge week={s.daily_schedule} /></span>
               <p className="text-sm text-muted-foreground">
                 {s.address ?? s.city}{s.distance != null && ` · ${formatDistance(s.distance)}`}
               </p>
             </button>
             {s.phone && <a href={`tel:${s.phone}`} className="mt-1 inline-flex items-center gap-1 text-sm text-primary"><Phone className="size-3.5" />{s.phone}</a>}
-            <Rating rating={s.rating} url={s.google_reviews_url} />
+            <Rating rating={s.rating} count={s.review_count} url={s.google_reviews_url} />
             <Link to="/book/$slug" params={{ slug: s.slug }} className="mt-3 inline-flex text-sm font-semibold text-primary">Запиши час →</Link>
           </div>
         ))}
@@ -159,6 +166,10 @@ function Home() {
         <p className="text-sm text-muted-foreground">Имаш бръснарница?</p>
         <Link to="/register-shop" className="mt-2 inline-flex font-display text-sm font-bold text-primary">Регистрирай салон →</Link>
         <Link to="/pricing" className="mt-2 block text-xs font-semibold text-muted-foreground hover:text-primary">Цени и планове</Link>
+        <p className="mt-4 flex justify-center gap-4 text-xs text-muted-foreground">
+          <Link to="/privacy" className="hover:text-primary">Поверителност</Link>
+          <Link to="/terms" className="hover:text-primary">Общи условия</Link>
+        </p>
       </footer>
       <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card/90 p-1.5 shadow-2xl backdrop-blur-md sm:hidden">
         {[
@@ -173,4 +184,8 @@ function Home() {
       </nav>
     </div>
   );
+}
+
+function DemoTag() {
+  return <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-primary">Демо</span>;
 }

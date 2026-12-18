@@ -3,6 +3,9 @@ import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { BellRing, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { calendarFileUrl } from "@/lib/calendar";
+import { isDemoSlug } from "@/lib/demo";
+import { fetchReviews, formatReviewDate } from "@/lib/reviews";
+import { Star } from "lucide-react";
 import { detectInApp, type InApp } from "@/lib/inapp";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
@@ -99,6 +102,11 @@ function BookingPage() {
         throw new Error("Този час току-що беше зает. Моля, изберете друг.");
       }
       setBookedWith(barbers.find((b) => String(b.id) === booked)?.name ?? "");
+      // Tell the salon owner's phone (best effort; the booking is already saved).
+      void fetch("/api/public/new-booking", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ booking_id: bookingId, tenant_id: tid }), keepalive: true,
+      }).catch(() => {});
       setBookedStaffId(booked);
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
@@ -148,6 +156,8 @@ function BookingPage() {
       : barbers.length ? barbers.every((b) => !dayScheduleFor(d, scheduleOf(b)).active)
       : !dayScheduleFor(d, t?.daily_schedule).active;
   const status = t ? openStatus(t.daily_schedule) : null;
+  const reviews = useQuery({ queryKey: ["reviews", tid], queryFn: () => fetchReviews(tid!), enabled: !!tid, staleTime: 5 * 60_000 });
+  const avg = reviews.data?.length ? reviews.data.reduce((n, r) => n + r.rating, 0) / reviews.data.length : 0;
 
   const phoneClean = normalizeBgPhone(phone);
   const phoneValid = phoneClean !== null;
@@ -195,6 +205,11 @@ function BookingPage() {
     <div className="min-h-screen pb-32">
       <AppHeader mode="client" tenantId={tid} />
       <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
+        {isDemoSlug(slug) && (
+          <p className="rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
+            <b>Демо салон.</b> Това не е истинска бръснарница — показва как изглежда Primo за клиентите.
+          </p>
+        )}
         {t && (
           <section className="rounded-2xl border border-border bg-card p-4">
             {(t.address ?? t.city) && <p className="flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" />{t.address ?? t.city}</p>}
@@ -301,12 +316,38 @@ function BookingPage() {
           {(phoneTouched || phone.replace(/\D/g, "").length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
           {book.error && <p className="text-sm text-destructive">{(book.error as Error).message}</p>}
         </section>
+        {!!reviews.data?.length && (
+          <section>
+            <h2 className="section-title flex items-center gap-2">
+              Отзиви <span className="inline-flex items-center gap-1 text-primary"><Star className="size-4" fill="currentColor" />{avg.toFixed(1)}</span>
+              <span className="text-sm font-normal text-muted-foreground">({reviews.data.length})</span>
+            </h2>
+            <p className="-mt-2 mb-3 text-xs text-muted-foreground">Само от клиенти с реална резервация.</p>
+            <ul className="space-y-2">
+              {reviews.data.slice(0, 6).map((r) => (
+                <li key={r.id} className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex text-primary">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className="size-3.5" fill={n <= r.rating ? "currentColor" : "none"} />)}</span>
+                    <span className="text-xs text-muted-foreground">{formatReviewDate(r.created_at)}</span>
+                  </div>
+                  {r.comment && <p className="mt-2 text-sm">{r.comment}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {[r.client_first_name, barbers.find((b) => String(b.id) === String(r.staff_id))?.name && `при ${barbers.find((b) => String(b.id) === String(r.staff_id))!.name}`].filter(Boolean).join(" · ")}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/90 p-4 backdrop-blur-xl">
         <div className="mx-auto max-w-xl">
           <button className="btn-primary w-full gap-2" disabled={!ready || book.isPending} onClick={() => { if (!book.isPending) book.mutate(); }}>
             {book.isPending ? <><Loader2 className="size-4 animate-spin" />Запазване…</> : "Запази час"}
           </button>
+          <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+            С „Запази час“ приемаш <Link to="/privacy" className="underline">Политиката за поверителност</Link>.
+          </p>
         </div>
       </div>
     </div>

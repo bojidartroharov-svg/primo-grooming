@@ -42,6 +42,7 @@ function RegisterPage() {
   const [f, setF] = useState<RegisterInput>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hp, setHp] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const search = Route.useSearch();
   const [plan, setPlan] = useState<PlanId>(search.plan ?? "pro");
   const [billing, setBilling] = useState<"monthly" | "yearly">(search.billing ?? "monthly");
@@ -52,6 +53,7 @@ function RegisterPage() {
   const reg = useMutation({
     mutationFn: async (): Promise<"done" | "confirm"> => {
       if (isBot(hp)) return "done"; // silent reject
+      if (!agreed) throw new Error("Приемете Общите условия и Политиката за поверителност.");
       try {
         const blank = (v: string) => (v.trim() === "" ? null : v.trim().slice(0, 1000));
         const payload = {
@@ -63,7 +65,7 @@ function RegisterPage() {
           p_longitude: Number(f.lng),
           p_image_url: blank(f.image),
           p_google_reviews_url: blank(f.reviews),
-          p_rating: f.rating.trim() === "" ? null : Number(f.rating.replace(",", ".")),
+          p_rating: null, // ratings come only from verified client reviews
           p_phone: normalizeBgPhone(f.phone) ?? f.phone.trim(),
           p_daily_schedule: REGISTER_SCHEDULE,
         };
@@ -194,8 +196,7 @@ function RegisterPage() {
             <input className="field" type="url" placeholder="https://…" value={f.image} maxLength={1000} onChange={set("image")} /><Err k="image" /></label>
           <label className="block space-y-1"><span className="eyebrow">Линк към Google Отзиви{OPT}</span>
             <input className="field" type="url" placeholder="https://g.page/r/…/review" value={f.reviews} maxLength={1000} onChange={set("reviews")} /><Err k="reviews" /></label>
-          <label className="block space-y-1"><span className="eyebrow">Рейтинг 0–5{OPT}</span>
-            <input className="field" inputMode="decimal" placeholder="4.9" value={f.rating} maxLength={4} onChange={set("rating")} /><Err k="rating" /></label>
+
         </section>
 
         <section className="space-y-3">
@@ -208,6 +209,11 @@ function RegisterPage() {
         </section>
 
         <p className="text-xs text-muted-foreground">Работно време по подразбиране: Пн–Сб 09:00–19:00, Нд почивен. Може да го промениш в панела.</p>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+          <span>Приемам <Link to="/terms" className="font-semibold text-primary" target="_blank">Общите условия</Link> и{" "}
+            <Link to="/privacy" className="font-semibold text-primary" target="_blank">Политиката за поверителност</Link>.</span>
+        </label>
         <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
         {reg.error && <p className="text-sm text-destructive">{(reg.error as Error).message}</p>}
         <button className="btn-primary w-full gap-2" disabled={reg.isPending}>{reg.isPending ? <><Loader2 className="size-4 animate-spin" />Регистриране…</> : "Регистрирай салон"}</button>

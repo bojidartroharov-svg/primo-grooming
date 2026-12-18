@@ -11,16 +11,20 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterShopRouteImport } from './routes/register-shop'
 import { Route as RemindRouteImport } from './routes/remind'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
+import { Route as ReviewIdRouteImport } from './routes/review.$id'
 import { Route as ApiPublicCalendarRouteImport } from './routes/api/public/calendar'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
+import { Route as ApiPublicNewBookingRouteImport } from './routes/api/public/new-booking'
 import { Route as ApiPublicSendNotificationRouteImport } from './routes/api/public/send-notification'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/public/jobs/booking-reminders'
@@ -33,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterShopRoute = RegisterShopRouteImport.update({
@@ -48,6 +57,11 @@ const RemindRoute = RemindRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -75,6 +89,11 @@ const MyBookingIdRoute = MyBookingIdRouteImport.update({
   path: '/my-booking/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReviewIdRoute = ReviewIdRouteImport.update({
+  id: '/review/$id',
+  path: '/review/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCalendarRoute = ApiPublicCalendarRouteImport.update({
   id: '/api/public/calendar',
   path: '/api/public/calendar',
@@ -83,6 +102,11 @@ const ApiPublicCalendarRoute = ApiPublicCalendarRouteImport.update({
 const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
   id: '/api/public/manifest',
   path: '/api/public/manifest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicNewBookingRoute = ApiPublicNewBookingRouteImport.update({
+  id: '/api/public/new-booking',
+  path: '/api/public/new-booking',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSendNotificationRoute =
@@ -106,16 +130,20 @@ const ApiPublicJobsBookingRemindersRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
+  '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -123,16 +151,20 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/review/$id': typeof ReviewIdRoute
   '/admin': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
+  '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -141,16 +173,20 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
   '/remind': typeof RemindRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/terms': typeof TermsRoute
   '/admin/approvals': typeof AdminApprovalsRoute
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
+  '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/jobs/booking-reminders': typeof ApiPublicJobsBookingRemindersRoute
@@ -160,16 +196,20 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/pricing'
+    | '/privacy'
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
     | '/api/public/manifest'
+    | '/api/public/new-booking'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -177,16 +217,20 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/pricing'
+    | '/privacy'
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/review/$id'
     | '/admin'
     | '/api/public/calendar'
     | '/api/public/manifest'
+    | '/api/public/new-booking'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -194,16 +238,20 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/pricing'
+    | '/privacy'
     | '/register-shop'
     | '/remind'
     | '/reset-password'
+    | '/terms'
     | '/admin/approvals'
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
     | '/api/public/manifest'
+    | '/api/public/new-booking'
     | '/api/public/send-notification'
     | '/api/public/stripe-webhook'
     | '/api/public/jobs/booking-reminders'
@@ -212,16 +260,20 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PricingRoute: typeof PricingRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterShopRoute: typeof RegisterShopRoute
   RemindRoute: typeof RemindRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TermsRoute: typeof TermsRoute
   AdminApprovalsRoute: typeof AdminApprovalsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
   MyBookingIdRoute: typeof MyBookingIdRoute
+  ReviewIdRoute: typeof ReviewIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
   ApiPublicCalendarRoute: typeof ApiPublicCalendarRoute
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
+  ApiPublicNewBookingRoute: typeof ApiPublicNewBookingRoute
   ApiPublicSendNotificationRoute: typeof ApiPublicSendNotificationRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicJobsBookingRemindersRoute: typeof ApiPublicJobsBookingRemindersRoute
@@ -243,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register-shop': {
       id: '/register-shop'
       path: '/register-shop'
@@ -262,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -299,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyBookingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/review/$id': {
+      id: '/review/$id'
+      path: '/review/$id'
+      fullPath: '/review/$id'
+      preLoaderRoute: typeof ReviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/calendar': {
       id: '/api/public/calendar'
       path: '/api/public/calendar'
@@ -311,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/manifest'
       fullPath: '/api/public/manifest'
       preLoaderRoute: typeof ApiPublicManifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/new-booking': {
+      id: '/api/public/new-booking'
+      path: '/api/public/new-booking'
+      fullPath: '/api/public/new-booking'
+      preLoaderRoute: typeof ApiPublicNewBookingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/send-notification': {
@@ -340,16 +420,20 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PricingRoute: PricingRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterShopRoute: RegisterShopRoute,
   RemindRoute: RemindRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TermsRoute: TermsRoute,
   AdminApprovalsRoute: AdminApprovalsRoute,
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,
   MyBookingIdRoute: MyBookingIdRoute,
+  ReviewIdRoute: ReviewIdRoute,
   AdminIndexRoute: AdminIndexRoute,
   ApiPublicCalendarRoute: ApiPublicCalendarRoute,
   ApiPublicManifestRoute: ApiPublicManifestRoute,
+  ApiPublicNewBookingRoute: ApiPublicNewBookingRoute,
   ApiPublicSendNotificationRoute: ApiPublicSendNotificationRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicJobsBookingRemindersRoute: ApiPublicJobsBookingRemindersRoute,

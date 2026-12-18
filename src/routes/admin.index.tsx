@@ -1,7 +1,7 @@
 import { canAddStaff, formatEUR, staffOverLimit, paymentLink, planOf, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BellRing, Check, Clock, Hourglass, LogOut, Pencil, Phone, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_WEEK, HALF_HOURS, type DaySchedule, type WeekSchedule } from "@/lib/slots";
@@ -13,6 +13,11 @@ import { describeDelivery } from "@/lib/push-schema";
 import type { Appointment, Service, Staff, Tenant } from "@/lib/supabase";
 import { sofiaParts, sofiaTime } from "@/lib/time";
 import { loadOwner, type Owner } from "@/lib/owner";
+import { ManualBooking } from "@/components/admin/ManualBooking";
+import { OwnerAlerts } from "@/components/admin/OwnerAlerts";
+import { AskForReview } from "@/components/admin/AskForReview";
+import { newIds } from "@/lib/owner-alerts";
+import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import {
   fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatPrice, signOutOwner, supabase, todayStr,
 } from "@/lib/supabase";
@@ -102,10 +107,25 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
+  const [adding, setAdding] = useState(false);
   const appts = useQuery({
     queryKey: ["appts", tenantId, date, staffId],
     queryFn: () => fetchAppointments(date, staffId, tenantId),
+    refetchInterval: 30_000, // new online bookings show up on their own
   });
+  // A booking that appears while the panel is open: toast + short sound.
+  const seen = useRef<{ key: string; list: Appointment[] } | null>(null);
+  useEffect(() => {
+    const key = `${date}|${staffId}`;
+    const list = appts.data;
+    if (!list) return;
+    const fresh = seen.current?.key === key ? newIds(seen.current.list, list) : [];
+    seen.current = { key, list };
+    if (fresh.length) {
+      for (const a of fresh) toast.success(`Нова резервация: ${a.client_name}, ${sofiaTime(a.start_time)}`, { description: [a.services?.name, a.staff?.name].filter(Boolean).join(" · "), duration: 10000 });
+      beep();
+    }
+  }, [appts.data, date, staffId]);
 
   const update = useMutation({
     mutationFn: async ({ id, status }: { id: string | number; status: string }) => {
@@ -122,7 +142,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
       const token = data.session?.access_token;
       if (!token) throw new Error("Необходим е вход.");
       const time = sofiaTime(a.start_time);
-      return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone, message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
+      return sendOwnerNotification({ tenant_id: tenantId, phone_number: a.client_phone ?? "", message: `Напомняне за вашия час: ${date} в ${time}.`, accessToken: token });
     },
     onSuccess: ({ sent, results }) => {
       const description = results.map(describeDelivery).join("\n");
@@ -173,6 +193,11 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
               </select>
             </div>
 
+            <OwnerAlerts tenantId={tenantId} />
+            {adding ? <ManualBooking tenantId={tenantId} date={date} onClose={() => setAdding(false)} /> : (
+              <button className="btn-primary mt-3 w-full gap-2" onClick={() => setAdding(true)}><Plus className="size-4" />Добави час (телефон / от улицата)</button>
+            )}
+
             <p className="eyebrow mt-6">{appts.data?.length ?? 0} часа</p>
             {appts.isLoading && <p className="mt-4 text-muted-foreground">Зареждане…</p>}
             {appts.error && <p className="mt-4 text-destructive">{(appts.error as Error).message}</p>}
@@ -196,14 +221,19 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                         <p className="truncate font-semibold">{a.client_name}</p>
                         <span className="badge" data-status={a.status}>{STATUS[a.status] ?? a.status}</span>
                       </div>
-                      <a href={`tel:${a.client_phone}`} className="mt-0.5 inline-flex items-center gap-1 text-sm text-primary">
-                        <Phone className="size-3.5" />{a.client_phone}
-                      </a>
+                      {a.client_phone ? (
+                        <a href={`tel:${a.client_phone}`} className="mt-0.5 inline-flex items-center gap-1 text-sm text-primary">
+                          <Phone className="size-3.5" />{a.client_phone}
+                        </a>
+                      ) : <p className="mt-0.5 text-sm text-muted-foreground">без телефон</p>}
                       <p className="mt-2 text-sm text-muted-foreground">
                         {a.services?.name} · <span className="text-foreground">{a.services ? formatPrice(a.services.price_bgn) : ""}</span> · {a.staff?.name}
                       </p>
                     </div>
                   </div>
+                  {a.status === "completed" && (
+                    <AskForReview appointmentId={String(a.id)} tenantId={tenantId} clientName={a.client_name} phone={a.client_phone || null} />
+                  )}
                   {a.status === "confirmed" && (
                     <>
                       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -214,9 +244,9 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                           <X className="size-4" />Отказана
                         </button>
                       </div>
-                      <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
+                      {a.client_phone && <button className="slot mt-2 w-full gap-2 text-sm" disabled={notify.isPending} onClick={() => notify.mutate(a)}>
                         <BellRing className="size-4" />{notify.isPending && notify.variables?.id === a.id ? "Изпращане…" : "Напомни на клиента"}
-                      </button>
+                      </button>}
                     </>
                   )}
                 </li>
@@ -435,7 +465,6 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const [image, setImage] = useState("");
   const [reviews, setReviews] = useState("");
-  const [rating, setRating] = useState("");
   const [imgOk, setImgOk] = useState(true);
   const [phone, setPhone] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -446,21 +475,18 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
     setImage(t.image_url ?? "");
     setPhone(t.phone ?? "");
     setReviews(t.google_reviews_url ?? "");
-    setRating(t.rating != null ? String(t.rating) : "");
   }, [tenant.data]);
 
   const save = useMutation({
     mutationFn: async () => {
-      const ph = phone.replace(/\s+/g, "");
-      if (!/^(\+359|0)8[7-9]\d{7}$/.test(ph)) throw new Error("Моля, въведете валиден български телефонен номер (напр. 0888123456).");
+      const ph = normalizeBgPhone(phone);
+      if (!ph) throw new Error(PHONE_ERR);
       const url = (v: string) => (v.trim() === "" ? null : /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : false);
       const img = url(image), rev = url(reviews);
       if (img === false) throw new Error("Линкът към снимката трябва да започва с https://");
       if (rev === false) throw new Error("Линкът към отзивите трябва да започва с https://");
-      const r = rating.trim() === "" ? null : Number(rating.replace(",", "."));
-      if (r !== null && (Number.isNaN(r) || r < 0 || r > 5)) throw new Error("Оценката трябва да е между 0 и 5.");
       const { error } = await supabase.from("tenants")
-        .update({ phone: ph, image_url: img, google_reviews_url: rev, rating: r }).eq("id", tenantId);
+        .update({ phone: ph, image_url: img, google_reviews_url: rev }).eq("id", tenantId);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tenant"] }),
@@ -473,16 +499,14 @@ function ProfileSettings({ tenantId }: { tenantId: string }) {
         {image && imgOk ? <img src={image} alt="" referrerPolicy="no-referrer" className="size-full object-cover" onError={() => setImgOk(false)} /> : "✂"}
       </div>
       <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона</span>
-        <input className="field" type="tel" inputMode="tel" placeholder="0888123456" value={phone} maxLength={16}
+        <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={phone} maxLength={20}
           onChange={(e) => setPhone(e.target.value)} /></label>
       <ImageInput label="Снимка на салона (по избор)" folder={`shops/${tenantId}`} value={image}
         onBusy={setUploading} onChange={(url) => { setImage(url); setImgOk(true); }} />
       <label className="block space-y-1"><span className="eyebrow">Линк към Google отзиви (по избор / незадължително)</span>
         <input className="field" type="url" placeholder="https://g.page/r/…/review" value={reviews} maxLength={1000}
           onChange={(e) => setReviews(e.target.value)} /></label>
-      <label className="block space-y-1"><span className="eyebrow">Оценка 0–5 (по избор / незадължително)</span>
-        <input className="field" inputMode="decimal" placeholder="4.9" value={rating} maxLength={4}
-          onChange={(e) => setRating(e.target.value)} /></label>
+      <p className="text-xs text-muted-foreground">Оценката на салона се смята само от отзиви на реални клиенти. След посещение натисни „Отзив по SMS/Viber“ в графика.</p>
       {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
       {save.isSuccess && <p className="text-sm text-success">Запазено.</p>}
       <button className="btn-primary w-full" disabled={save.isPending || uploading} onClick={() => save.mutate()}>
@@ -731,4 +755,20 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       </ul>
     </section>
   );
+}
+
+/** Short two-tone chime for a new booking (no audio file needed). */
+function beep() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [880, 1320].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.start(t); o.stop(t + 0.17);
+    });
+  } catch { /* audio blocked until the page is touched */ }
 }

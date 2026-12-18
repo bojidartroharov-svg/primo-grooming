@@ -1,6 +1,7 @@
 import { ExternalLink, Star } from "lucide-react";
 
-export function Rating({ rating, url }: { rating?: number | null | undefined; url?: string | null | undefined }) {
+/** Verified rating (average of real clients' reviews) and an optional Google reviews link. */
+export function Rating({ rating, count, url }: { rating?: number | null | undefined; count?: number | null | undefined; url?: string | null | undefined }) {
   const r = Number(rating ?? 0);
   const hasRating = Number.isFinite(r) && r > 0;
   const link = url?.trim() ? url.trim() : null;
@@ -17,6 +18,7 @@ export function Rating({ rating, url }: { rating?: number | null | undefined; ur
             ))}
           </span>
           {r.toFixed(1)}
+          {count ? <span className="text-xs font-semibold opacity-80">({count})</span> : null}
         </span>
       )}
       {link && (

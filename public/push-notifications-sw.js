@@ -8,15 +8,16 @@ self.addEventListener("push", event => {
     body: payload.body || "Имате ново известие за резервацията си.",
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    data: { url: "/" },
+    data: { url: typeof payload.url === "string" && payload.url.startsWith("/") ? payload.url : "/" },
   }));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
+    const url = event.notification.data?.url || "/";
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
-    if (existing) { await existing.focus(); return; }
-    await self.clients.openWindow("/");
+    if (existing) { await existing.focus(); if (url !== "/" && "navigate" in existing) await existing.navigate(url); return; }
+    await self.clients.openWindow(url);
   })());
 });
