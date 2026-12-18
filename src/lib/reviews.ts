@@ -46,3 +46,8 @@ export function smsLink(phone: string, body: string, ios: boolean) {
 export function formatReviewDate(iso: string) {
   return new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "long", timeZone: "Europe/Sofia" });
 }
+
+export async function fetchStaffReviews(staffId: string, limit = 30): Promise<Review[]> {
+  const { data, error } = await supabase.from("reviews").select(COLS).eq("staff_id", staffId).order("created_at", { ascending: false }).limit(limit);
+  return error || !data ? [] : (data as Review[]);
+}

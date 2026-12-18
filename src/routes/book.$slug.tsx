@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { BellRing, Check, ChevronDown, Clock, Loader2, MapPin, Users } from "lucide-react";
 import { calendarFileUrl } from "@/lib/calendar";
 import { isDemoSlug } from "@/lib/demo";
+import { displayName, fetchFavorites, fetchProfile, saveProfile, setFavorite, useUser } from "@/lib/account";
 import { categoryOf } from "@/lib/categories";
 import { LetterCover } from "@/components/Logo";
 import { fetchReviews, formatReviewDate } from "@/lib/reviews";
-import { Star } from "lucide-react";
+import { Heart, Star } from "lucide-react";
 import { detectInApp, type InApp } from "@/lib/inapp";
 import { clean, cooldownLeft, isBot, markBooking, MAX_NAME, readLastBooking } from "@/lib/antispam";
 import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatus, toHHMM, type SlotOption } from "@/lib/slots";
@@ -19,6 +20,8 @@ import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
 
 export const Route = createFileRoute("/book/$slug")({
+  validateSearch: (s: Record<string, unknown>): { staff?: string | undefined } =>
+    ({ staff: typeof s["staff"] === "string" && /^[0-9a-zA-Z-]{1,64}$/.test(s["staff"]) ? s["staff"] : undefined }),
   loader: async ({ params }) => {
     const page = await prefetch(() => fetchShopPage(params.slug));
     return page ?? { tenant: null, services: null, staff: null };
@@ -58,11 +61,28 @@ function BookingPage() {
   const services = useQuery({ queryKey: ["services", tid], queryFn: () => tid ? fetchServices(tid) : Promise.resolve([]), enabled: !!tid, initialData: initial.services ?? undefined });
   const staff = useQuery({ queryKey: ["staff", tid], queryFn: () => tid ? fetchStaff(tid) : Promise.resolve([]), enabled: !!tid, initialData: initial.staff ?? undefined });
   const [serviceId, setServiceId] = useState<string>("");
-  const [staffId, setStaffId] = useState<string>("");
+  const search = Route.useSearch();
+  const [staffId, setStaffId] = useState<string>(search.staff ?? "");
   const [date, setDate] = useState(todayStr());
   const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Signed-in client: fill in name and phone from the profile.
+  const { user } = useUser();
+  const profile = useQuery({ queryKey: ["profile", user?.id], queryFn: () => fetchProfile(user!.id), enabled: !!user });
+  useEffect(() => {
+    if (!user) return;
+    setName((n) => n || displayName(user, profile.data));
+    setPhone((p) => p || profile.data?.phone || "");
+  }, [user, profile.data]);
+  const favs = useQuery({ queryKey: ["favorites", user?.id], queryFn: () => fetchFavorites(user!.id), enabled: !!user });
+  const qcFav = useQueryClient();
+  const isFav = !!tid && !!favs.data?.includes(tid);
+  const toggleFav = async () => {
+    if (!user) { window.location.href = `/login?next=${encodeURIComponent(`/book/${slug}`)}`; return; }
+    if (!tid) return;
+    try { await setFavorite(tid, !isFav); void qcFav.invalidateQueries({ queryKey: ["favorites"] }); } catch { /* table missing */ }
+  };
   const [hp, setHp] = useState("");
   const [bookedWith, setBookedWith] = useState("");
   const [bookedStaffId, setBookedStaffId] = useState("");
@@ -110,6 +130,7 @@ function BookingPage() {
         body: JSON.stringify({ booking_id: bookingId, tenant_id: tid }), keepalive: true,
       }).catch(() => {});
       setBookedStaffId(booked);
+      if (user && !profile.data?.phone) void saveProfile(user.id, { full_name: cleanName, phone: phoneClean }).catch(() => {});
       markBooking();
       return { booking_id: bookingId, tenant_id: tid, phone_number: phoneClean };
     },
@@ -220,7 +241,13 @@ function BookingPage() {
               : <LetterCover name={t.name} className="h-32 w-full" />}
             <div className="p-4">
             <p className="text-xs font-semibold text-muted-foreground">{cat.one}</p>
-            <h1 className="font-display text-xl font-extrabold leading-tight">{t.name}</h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="font-display text-xl font-extrabold leading-tight">{t.name}</h1>
+              <button onClick={() => void toggleFav()} aria-label={isFav ? "Махни от любими" : "Добави в любими"}
+                className={`grid size-10 shrink-0 place-items-center rounded-full border border-border ${isFav ? "text-primary" : "text-muted-foreground"}`}>
+                <Heart className="size-5" fill={isFav ? "currentColor" : "none"} />
+              </button>
+            </div>
             {!!reviews.data?.length && (
               <p className="mt-1 flex items-center gap-1 text-sm font-bold"><Star className="size-4" fill="currentColor" />{avg.toFixed(1)}
                 <span className="font-normal text-muted-foreground">({reviews.data.length} отзива)</span></p>
@@ -278,13 +305,16 @@ function BookingPage() {
               </button>
             )}
             {barbers.map((b) => (
-              <button key={b.id} onClick={() => setStaffId(String(b.id))} className="choice !items-start gap-3 text-left" data-active={staffId === String(b.id)}>
-                <StaffAvatar name={b.name} url={b.avatar_url} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{b.name}</span>
-                  {b.bio?.trim() && <span className="mt-0.5 block text-sm text-muted-foreground line-clamp-3">{b.bio}</span>}
-                </span>
-              </button>
+              <div key={b.id} className="relative">
+                <button onClick={() => setStaffId(String(b.id))} className="choice !items-start gap-3 pb-9 text-left" data-active={staffId === String(b.id)}>
+                  <StaffAvatar name={b.name} url={b.avatar_url} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{b.name}</span>
+                    {b.bio?.trim() && <span className="mt-0.5 block text-sm text-muted-foreground line-clamp-3">{b.bio}</span>}
+                  </span>
+                </button>
+                <Link to="/pro/$id" params={{ id: String(b.id) }} className="absolute bottom-3 left-[4.25rem] text-xs font-semibold text-primary">Профил и работа →</Link>
+              </div>
             ))}
           </div>
         </section>

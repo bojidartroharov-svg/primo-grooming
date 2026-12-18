@@ -16,7 +16,8 @@ export type Tenant = { id: string; name: string; slug: string; phone: string | n
   plan_type?: string | null; billing_period?: string | null; subscription_status?: string | null; review_count?: number | null; category?: string | null;
   services?: { name: string; price_bgn: number; duration_minutes: number }[] };
 export type Service = { id: string | number; name: string; duration_minutes: number; price_bgn: number };
-export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null; active?: boolean | null };
+export type Staff = { id: string | number; name: string; bio?: string | null; avatar_url?: string | null; schedule?: import("./slots").WeekSchedule | null; active?: boolean | null;
+  user_id?: string | null; portfolio?: string[] | null; tenant_id?: string };
 export type Appointment = {
   id: string | number;
   start_time: string;
@@ -47,6 +48,15 @@ export async function fetchShopPage(slug: string) {
   const { services, staff, ...tenant } = row;
   const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name, "bg");
   return { tenant: tenant as Tenant, services: [...(services ?? [])].sort(byName), staff: [...(staff ?? [])].sort(byName) };
+}
+/** A specialist with their salon and its services (public profile page). */
+export async function fetchStaffPage(id: string) {
+  const row = await unwrap<Staff & { tenant_id: string; tenants: Tenant & { services: Service[] } }>(
+    supabase.from("staff").select("*,tenants(*,services(*))").eq("id", id).single(),
+  );
+  const { tenants, ...staff } = row;
+  const { services, ...tenant } = tenants;
+  return { staff: staff as Staff & { tenant_id: string }, tenant: tenant as Tenant, services: [...(services ?? [])].sort((a, b) => a.price_bgn - b.price_bgn) };
 }
 export const fetchServices = (tenantId: string = TENANT_ID) =>
   unwrap<Service[]>(supabase.from("services").select("*").eq("tenant_id", tenantId).order("name"));

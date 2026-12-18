@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { List, LogIn, Map as MapIcon, MapPin, Navigation, Search, Star } from "lucide-react";
+import { List, Map as MapIcon, UserRound, MapPin, Navigation, Search, Star } from "lucide-react";
 import { Logo, LetterCover } from "@/components/Logo";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
+import { avatarOf, useUser } from "@/lib/account";
 import { distanceMeters, fetchTenants, formatDistance, formatPrice, serverPrefetch, type Tenant } from "@/lib/supabase";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { fetchRatings } from "@/lib/reviews";
@@ -92,7 +93,7 @@ function Home() {
             </p>
           </div>
           <Link to="/pricing" className="rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold hover:border-primary">За салони</Link>
-          <Link to="/admin" className="grid size-10 place-items-center rounded-full border border-border bg-card text-muted-foreground" aria-label="Вход за салони"><LogIn className="size-4" /></Link>
+          <AccountButton />
         </div>
       </header>
 
@@ -226,4 +227,14 @@ function ShopCard({ s }: { s: ShopRow }) {
 
 function DemoTag() {
   return <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-primary">Демо</span>;
+}
+
+function AccountButton() {
+  const { user } = useUser();
+  const avatar = avatarOf(user);
+  return (
+    <Link to="/me" className="grid size-10 place-items-center overflow-hidden rounded-full border border-border bg-card text-muted-foreground" aria-label={user ? "Моят профил" : "Вход"}>
+      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : <UserRound className="size-4" />}
+    </Link>
+  );
 }

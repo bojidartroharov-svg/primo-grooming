@@ -8,12 +8,12 @@ import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
 
 /** Owner adds a booking that came by phone or walked in. */
-export function ManualBooking({ tenantId, date: initialDate, onClose }: { tenantId: string; date: string; onClose: () => void }) {
+export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffId }: { tenantId: string; date: string; onClose: () => void; onlyStaffId?: string }) {
   const qc = useQueryClient();
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const services = useQuery({ queryKey: ["services", tenantId], queryFn: () => fetchServices(tenantId) });
-  const barbers = (staff.data ?? []).filter((b) => b.active !== false);
+  const barbers = (staff.data ?? []).filter((b) => b.active !== false && (!onlyStaffId || String(b.id) === onlyStaffId));
 
   const [date, setDate] = useState(initialDate);
   const [staffId, setStaffId] = useState("");

@@ -18,6 +18,9 @@ import { OwnerAlerts } from "@/components/admin/OwnerAlerts";
 import { AskForReview } from "@/components/admin/AskForReview";
 import { newIds } from "@/lib/owner-alerts";
 import { CATEGORIES, isCategory } from "@/lib/categories";
+import { fetchStaffInvites, saveStaffExtras, unlinkStaff } from "@/lib/staff";
+import { PortfolioEditor } from "@/components/admin/PortfolioEditor";
+import { StaffDashboard } from "@/components/admin/StaffDashboard";
 import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import {
   fetchAppointments, fetchServices, fetchStaff, fetchTenant, formatPrice, signOutOwner, supabase, todayStr,
@@ -76,6 +79,7 @@ function useLogout() {
 function AdminPage() {
   const { owner } = Route.useRouteContext();
   if (owner.tenant?.status === "approved") return <Dashboard tenantId={owner.tenant.id} superAdmin={owner.superAdmin} />;
+  if (!owner.tenant && owner.staff.length) return <StaffDashboard staff={owner.staff} />;
   return <StatusScreen owner={owner} />;
 }
 
@@ -620,8 +624,8 @@ function KeepPicker({ staff, max, keep, setKeep, note }: { staff: Staff[]; max: 
   );
 }
 
-type StaffForm = { id: string | number | null; name: string; bio: string; avatar: string };
-const EMPTY_STAFF: StaffForm = { id: null, name: "", bio: "", avatar: "" };
+type StaffForm = { id: string | number | null; name: string; bio: string; avatar: string; email: string; portfolio: string[] };
+const EMPTY_STAFF: StaffForm = { id: null, name: "", bio: "", avatar: "", email: "", portfolio: [] };
 
 function SubscriptionBanner({ tenantId }: { tenantId: string }) {
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
@@ -643,6 +647,7 @@ function StaffManager({ tenantId }: { tenantId: string }) {
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const tenantQ = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const planType = tenantQ.data?.plan_type ?? "starter";
+  const invites = useQuery({ queryKey: ["staffInvites", tenantId], queryFn: () => fetchStaffInvites(tenantId) });
   const active = (staff.data ?? []).filter((s) => s.active !== false);
   const canAdd = canAddStaff(planType, active.length);
   const over = staffOverLimit(planType, active.length);
@@ -676,13 +681,17 @@ function StaffManager({ tenantId }: { tenantId: string }) {
       if (f.id == null && !canAddStaff(planType, active.length)) throw new Error("Достигнахте лимита на вашия план.");
       const avatar = f.avatar.trim();
       if (avatar && !/^https:\/\/\S+$/.test(avatar)) throw new Error("Линкът към снимката трябва да започва с https://");
+      const email = f.email.trim().toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Невалиден имейл за вход.");
       const row = { name, bio: f.bio.trim() || null, avatar_url: avatar || null };
-      const { error } = f.id == null
-        ? await supabase.from("staff").insert({ ...row, tenant_id: tenantId })
-        : await supabase.from("staff").update(row).eq("id", f.id).eq("tenant_id", tenantId);
-      if (error) throw new Error(error.message);
+      const res = f.id == null
+        ? await supabase.from("staff").insert({ ...row, tenant_id: tenantId }).select("id").single()
+        : await supabase.from("staff").update(row).eq("id", f.id).eq("tenant_id", tenantId).select("id").single();
+      if (res.error) throw new Error(res.error.message);
+      const staffId = String(res.data.id);
+      await saveStaffExtras(staffId, tenantId, email, f.portfolio);
     },
-    onSuccess: () => { setForm(null); qc.invalidateQueries({ queryKey: ["staff"] }); },
+    onSuccess: () => { setForm(null); qc.invalidateQueries({ queryKey: ["staff"] }); qc.invalidateQueries({ queryKey: ["staffInvites"] }); },
   });
 
   const remove = useMutation({
@@ -729,6 +738,12 @@ function StaffManager({ tenantId }: { tenantId: string }) {
               onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
           <ImageInput label="Снимка / Аватар (по избор)" folder={`staff/${tenantId}`} round value={form.avatar}
             onBusy={setUploading} onChange={(url) => setForm((f) => (f ? { ...f, avatar: url } : f))} />
+          <PortfolioEditor tenantId={tenantId} value={form.portfolio} onBusy={setUploading}
+            onChange={(portfolio) => setForm((f) => (f ? { ...f, portfolio } : f))} />
+          <label className="block space-y-1"><span className="eyebrow">Имейл за вход (по избор)</span>
+            <input className="field" type="email" placeholder="ime@gmail.com" value={form.email} maxLength={120}
+              onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <span className="block text-xs text-muted-foreground">Специалистът влиза с този имейл (или с Google) и вижда само своя график.</span></label>
           {save.error && <p className="text-sm text-destructive">{(save.error as Error).message}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button className="slot" onClick={() => setForm(null)}>Отказ</button>
@@ -749,13 +764,21 @@ function StaffManager({ tenantId }: { tenantId: string }) {
               <p className="font-semibold">{s.name}</p>
               {s.bio?.trim() && <p className="mt-0.5 text-sm text-muted-foreground">{s.bio}</p>}
               {s.active === false && <p className="mt-1 text-xs font-semibold text-muted-foreground">Неактивен — не се показва на клиентите</p>}
+              {s.user_id ? (
+                <p className="mt-1 flex items-center gap-2 text-xs font-semibold text-success">Свързан профил
+                  <button className="font-normal text-muted-foreground underline" onClick={() => void unlinkStaff(String(s.id)).then(() => qc.invalidateQueries({ queryKey: ["staff"] }))}>прекъсни</button></p>
+              ) : invites.data?.[String(s.id)] ? (
+                <p className="mt-1 text-xs text-muted-foreground">Покана: {invites.data[String(s.id)]}</p>
+              ) : null}
+              <Link to="/pro/$id" params={{ id: String(s.id) }} className="mt-1 inline-flex text-xs font-semibold text-primary">Публичен профил →</Link>
             </div>
             {(s.active === false ? canAdd : over === 0) && (
               <button className="slot !h-9 !px-3 text-xs" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>
                 {s.active === false ? "Активирай" : "Изключи"}</button>
             )}
             <button className="grid size-9 place-items-center rounded-lg bg-muted" aria-label="Редактирай"
-              onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, bio: s.bio ?? "", avatar: s.avatar_url ?? "" }); }}>
+              onClick={() => { save.reset(); setForm({ id: s.id, name: s.name, bio: s.bio ?? "", avatar: s.avatar_url ?? "",
+                email: invites.data?.[String(s.id)] ?? "", portfolio: s.portfolio ?? [] }); }}>
               <Pencil className="size-4" /></button>
             <button className="grid size-9 place-items-center rounded-lg bg-muted text-destructive" aria-label="Изтрий"
               disabled={remove.isPending} onClick={() => remove.mutate(s)}><Trash2 className="size-4" /></button>

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { SocialLogin } from "@/components/SocialLogin";
 
 export const Route = createFileRoute("/admin/login")({
   head: () => ({
@@ -55,7 +56,7 @@ function LoginPage() {
       <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground">
         <Lock className="size-6" />
       </div>
-      <h1 className="mt-6 text-center font-display text-2xl font-bold">{forgotPassword ? "Забравена парола" : "Вход за салони"}</h1>
+      <h1 className="mt-6 text-center font-display text-2xl font-bold">{forgotPassword ? "Забравена парола" : "Вход за салони и служители"}</h1>
       {forgotPassword && <p className="mt-3 text-center text-sm text-muted-foreground">Въведете имейла на профила на вашия салон. Ще получите линк за нова парола.</p>}
       <form className="mt-8 space-y-3" onSubmit={(e) => { e.preventDefault(); if (forgotPassword) recovery.mutate(); else if (email && password) login.mutate(); }}>
         <input className="field" type="email" required aria-label="Имейл" autoComplete="email" placeholder="Имейл" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -70,6 +71,12 @@ function LoginPage() {
       <button type="button" className="mt-4 text-center text-sm text-primary" onClick={() => { setForgotPassword(!forgotPassword); recovery.reset(); login.reset(); }}>
         {forgotPassword ? "Обратно към входа" : "Забравена парола?"}
       </button>
+      {!forgotPassword && (
+        <div className="mt-6 border-t border-border pt-6">
+          <p className="mb-3 text-center text-xs text-muted-foreground">Служител с покана? Влез с Google или Apple със същия имейл.</p>
+          <SocialLogin next="/admin" />
+        </div>
+      )}
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Нямате профил? <Link to="/register-shop" className="text-primary">Регистрирай салон</Link>
       </p>

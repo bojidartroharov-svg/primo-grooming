@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MeRouteImport } from './routes/me'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterShopRouteImport } from './routes/register-shop'
@@ -21,6 +23,7 @@ import { Route as AdminApprovalsRouteImport } from './routes/admin.approvals'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
+import { Route as ProIdRouteImport } from './routes/pro.$id'
 import { Route as ReviewIdRouteImport } from './routes/review.$id'
 import { Route as ApiPublicCalendarRouteImport } from './routes/api/public/calendar'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
@@ -32,6 +35,16 @@ import { Route as ApiPublicJobsBookingRemindersRouteImport } from './routes/api/
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeRoute = MeRouteImport.update({
+  id: '/me',
+  path: '/me',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -89,6 +102,11 @@ const MyBookingIdRoute = MyBookingIdRouteImport.update({
   path: '/my-booking/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProIdRoute = ProIdRouteImport.update({
+  id: '/pro/$id',
+  path: '/pro/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReviewIdRoute = ReviewIdRouteImport.update({
   id: '/review/$id',
   path: '/review/$id',
@@ -129,6 +147,8 @@ const ApiPublicJobsBookingRemindersRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/me': typeof MeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
@@ -139,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
@@ -150,6 +171,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/me': typeof MeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
@@ -160,6 +183,7 @@ export interface FileRoutesByTo {
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
   '/admin': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
@@ -172,6 +196,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/me': typeof MeRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/register-shop': typeof RegisterShopRoute
@@ -182,6 +208,7 @@ export interface FileRoutesById {
   '/admin/login': typeof AdminLoginRoute
   '/book/$slug': typeof BookSlugRoute
   '/my-booking/$id': typeof MyBookingIdRoute
+  '/pro/$id': typeof ProIdRoute
   '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
@@ -195,6 +222,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
+    | '/me'
     | '/pricing'
     | '/privacy'
     | '/register-shop'
@@ -205,6 +234,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/pro/$id'
     | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
@@ -216,6 +246,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
+    | '/me'
     | '/pricing'
     | '/privacy'
     | '/register-shop'
@@ -226,6 +258,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/pro/$id'
     | '/review/$id'
     | '/admin'
     | '/api/public/calendar'
@@ -237,6 +270,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/login'
+    | '/me'
     | '/pricing'
     | '/privacy'
     | '/register-shop'
@@ -247,6 +282,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/book/$slug'
     | '/my-booking/$id'
+    | '/pro/$id'
     | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
@@ -259,6 +295,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
+  MeRoute: typeof MeRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   RegisterShopRoute: typeof RegisterShopRoute
@@ -269,6 +307,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   BookSlugRoute: typeof BookSlugRoute
   MyBookingIdRoute: typeof MyBookingIdRoute
+  ProIdRoute: typeof ProIdRoute
   ReviewIdRoute: typeof ReviewIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
   ApiPublicCalendarRoute: typeof ApiPublicCalendarRoute
@@ -286,6 +325,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/me': {
+      id: '/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof MeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -365,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyBookingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pro/$id': {
+      id: '/pro/$id'
+      path: '/pro/$id'
+      fullPath: '/pro/$id'
+      preLoaderRoute: typeof ProIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review/$id': {
       id: '/review/$id'
       path: '/review/$id'
@@ -419,6 +479,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
+  MeRoute: MeRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   RegisterShopRoute: RegisterShopRoute,
@@ -429,6 +491,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   BookSlugRoute: BookSlugRoute,
   MyBookingIdRoute: MyBookingIdRoute,
+  ProIdRoute: ProIdRoute,
   ReviewIdRoute: ReviewIdRoute,
   AdminIndexRoute: AdminIndexRoute,
   ApiPublicCalendarRoute: ApiPublicCalendarRoute,
