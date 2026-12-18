@@ -122,9 +122,21 @@ function Home() {
           </div>
         )}
         {!error && tenants && shops.length === 0 && (
-          <p className="rounded-2xl bg-card p-5 text-center text-sm text-muted-foreground">
-            {q ? `Няма резултати за „${q}“.` : "Няма бръснарници с координати."}
-          </p>
+          <div className="rounded-2xl bg-card p-5 text-center text-sm text-muted-foreground">
+            {q ? <p>Няма резултати за „{q}“.</p> : (
+              <>
+                <p className="font-semibold text-foreground">Първите бръснарници идват скоро.</p>
+                {(tenants ?? []).some((t) => isDemoSlug(t.slug)) && (
+                  <button className="mt-3 font-semibold text-primary" onClick={() => setShowDemo(demoModeFromUrl("?demo=1"))}>Виж демо →</button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {showDemo && (
+          <button className="w-full text-center text-xs text-muted-foreground" onClick={() => setShowDemo(demoModeFromUrl("?demo=0"))}>
+            Демо режим е включен · Скрий демо салоните
+          </button>
         )}
 
         {isLoading && [0, 1, 2].map((i) => <div key={i} className="skeleton h-32 w-full" />)}
