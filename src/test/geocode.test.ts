@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { geocodeQuery, parseGeocode } from "@/lib/geocode";
+import { geocodeQuery, parseGeocode, parsePhoton } from "@/lib/geocode";
 
 describe("geocode", () => {
   it("adds the city unless the address already has it", () => {
@@ -11,5 +11,20 @@ describe("geocode", () => {
     expect(parseGeocode([{ lat: "42.69", lon: "23.32" }])).toEqual([42.69, 23.32]);
     expect(parseGeocode([])).toBeNull();
     expect(parseGeocode({})).toBeNull();
+  });
+});
+
+describe("parsePhoton", () => {
+  it("builds labels with street, area and city and drops duplicates", () => {
+    const data = { features: [
+      { geometry: { coordinates: [23.32, 42.69] }, properties: { street: "Граф Игнатиев", housenumber: "1", city: "София", district: "Център" } },
+      { geometry: { coordinates: [23.32, 42.69] }, properties: { street: "Граф Игнатиев", housenumber: "1", city: "София", district: "Център" } },
+      { geometry: { coordinates: [23.33, 42.68] }, properties: { name: "Мост на дружбата", street: "бул. Драган Цанков", city: "София" } },
+      { properties: { name: "без координати" } },
+    ] };
+    const r = parsePhoton(data);
+    expect(r).toHaveLength(2);
+    expect(r[0]).toEqual({ label: "Граф Игнатиев 1, Център, София", address: "Граф Игнатиев 1", city: "София", point: [42.69, 23.32] });
+    expect(r[1]?.label).toBe("Мост на дружбата · бул. Драган Цанков, София");
   });
 });

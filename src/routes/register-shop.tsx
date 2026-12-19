@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Check, Loader2, LocateFixed, Search, Store } from "lucide-react";
 import { currentPosition, geocodeAddress } from "@/lib/geocode";
+import { AddressInput } from "@/components/AddressInput";
 import { clean, isBot } from "@/lib/antispam";
 import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { toast } from "sonner";
@@ -202,7 +203,10 @@ function RegisterPage() {
           <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона *</span>
             <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={f.phone} maxLength={20} onChange={set("phone")} /><Err k="phone" /></label>
           <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
-            <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} onBlur={() => { if (!coords) void findAddress(); }} /><Err k="address" /></label>
+            <AddressInput value={f.address} city={f.city}
+              onChange={(v) => setF((p) => ({ ...p, address: v }))}
+              onPick={(sug) => { setF((p) => ({ ...p, address: sug.address, city: p.city.trim() ? p.city : sug.city })); setPoint(sug.point); setLocateMsg("Точката е на избрания адрес. Ако не е точно на входа, премести я."); }}
+              onBlur={() => { if (!coords) void findAddress(); }} /><Err k="address" /></label>
         </section>
 
         <section className="space-y-3">
