@@ -81,13 +81,6 @@ export async function suggestAddresses(text: string, city: string, signal?: Abor
   const q = geocodeQuery(text, city);
   if (text.trim().length < 3) return [];
   const init = signal ? { signal } : {};
-  // Straight to Photon from the browser first (fast, spreads load); our server is the fallback.
-  try {
-    const direct = await fetch(`https://photon.komoot.io/api/?limit=6&bbox=22.3,41.2,28.7,44.3&lat=42.6977&lon=23.3219&q=${encodeURIComponent(q)}`, init);
-    if (direct.ok) return rankSuggestions(parsePhoton(await direct.json()), text, city);
-  } catch (e) {
-    if (signal?.aborted) throw e;
-  }
   const res = await fetch(`/api/public/geocode?suggest=${encodeURIComponent(q)}`, init);
   if (!res.ok) return [];
   return rankSuggestions(parsePhoton(await res.json()), text, city);

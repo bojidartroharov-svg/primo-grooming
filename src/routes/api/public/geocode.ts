@@ -16,13 +16,14 @@ export const Route = createFileRoute("/api/public/geocode")({
       const upstream = suggest
         ? `https://photon.komoot.io/api/?limit=6&bbox=22.3,41.2,28.7,44.3&lat=42.6977&lon=23.3219&q=${encodeURIComponent(suggest)}`
         : `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=bg&accept-language=bg&q=${encodeURIComponent(q)}`;
-      const get = async (u: string) => {
-        const res = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+      const get = async (u: string, ms = 6000) => {
+        const res = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(ms) });
         if (!res.ok) throw new Error(String(res.status));
         return res.json() as Promise<unknown>;
       };
       try {
-        return json(await get(upstream), 200, "public, max-age=3600");
+        // Photon gets a short leash: when it's unreachable we'd rather answer from Nominatim fast.
+        return json(await get(upstream, suggest ? 1500 : 6000), 200, "public, max-age=3600");
       } catch {
         if (!suggest) return json([], 502);
       }
