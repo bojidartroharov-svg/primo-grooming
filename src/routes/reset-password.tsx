@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { isRecoveryHash, passwordRecoveryError } from "@/lib/password-recovery";
+import { isRecoveryHash, passwordRecoveryError, RECOVERY_FLAG } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
@@ -26,7 +26,9 @@ function ResetPasswordPage() {
   useEffect(() => {
     let active = true;
     let recovered = false;
-    const recoveryHash = isRecoveryHash(window.location.hash);
+    let flagged = false;
+    try { flagged = sessionStorage.getItem(RECOVERY_FLAG) === "1"; sessionStorage.removeItem(RECOVERY_FLAG); } catch { /* storage unavailable */ }
+    const recoveryHash = isRecoveryHash(window.location.hash) || flagged;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
         recovered = true;

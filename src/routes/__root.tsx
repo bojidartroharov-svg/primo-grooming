@@ -9,6 +9,8 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { supabase } from "@/lib/supabase";
+import { isRecoveryHash, RECOVERY_FLAG } from "@/lib/password-recovery";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -132,7 +134,27 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <RecoveryRedirect />
       <Toaster position="top-center" richColors theme="dark" />
     </QueryClientProvider>
   );
+}
+
+/** A password-reset email may land on any page (e.g. when Supabase falls back to the
+ *  Site URL). Send the person to /reset-password so they can actually set a password. */
+function RecoveryRedirect() {
+  useEffect(() => {
+    if (window.location.pathname === "/reset-password") return;
+    if (isRecoveryHash(window.location.hash)) {
+      window.location.replace(`/reset-password${window.location.hash}`);
+      return;
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "PASSWORD_RECOVERY") return;
+      try { sessionStorage.setItem(RECOVERY_FLAG, "1"); } catch { /* storage unavailable */ }
+      window.location.replace("/reset-password");
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+  return null;
 }
