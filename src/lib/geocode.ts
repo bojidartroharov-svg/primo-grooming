@@ -18,8 +18,7 @@ export function parseGeocode(data: unknown): LatLng | null {
 export async function geocodeAddress(address: string, city: string): Promise<LatLng | null> {
   const q = geocodeQuery(address, city);
   if (!q) return null;
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=bg&accept-language=bg&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const res = await fetch(`/api/public/geocode?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error("geocode");
   return parseGeocode(await res.json());
 }
@@ -72,8 +71,7 @@ export function parsePhoton(data: unknown): AddressSuggestion[] {
 export async function suggestAddresses(text: string, city: string, signal?: AbortSignal): Promise<AddressSuggestion[]> {
   const q = geocodeQuery(text, city);
   if (text.trim().length < 3) return [];
-  const url = `https://photon.komoot.io/api/?limit=6&bbox=22.3,41.2,28.7,44.3&lat=42.6977&lon=23.3219&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, signal ? { signal } : {});
+  const res = await fetch(`/api/public/geocode?suggest=${encodeURIComponent(q)}`, signal ? { signal } : {});
   if (!res.ok) return [];
   return parsePhoton(await res.json());
 }

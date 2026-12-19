@@ -29,6 +29,7 @@ import { Route as MyBookingIdRouteImport } from './routes/my-booking.$id'
 import { Route as ProIdRouteImport } from './routes/pro.$id'
 import { Route as ReviewIdRouteImport } from './routes/review.$id'
 import { Route as ApiPublicCalendarRouteImport } from './routes/api/public/calendar'
+import { Route as ApiPublicGeocodeRouteImport } from './routes/api/public/geocode'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicNewBookingRouteImport } from './routes/api/public/new-booking'
 import { Route as ApiPublicSendNotificationRouteImport } from './routes/api/public/send-notification'
@@ -135,6 +136,11 @@ const ApiPublicCalendarRoute = ApiPublicCalendarRouteImport.update({
   path: '/api/public/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGeocodeRoute = ApiPublicGeocodeRouteImport.update({
+  id: '/api/public/geocode',
+  path: '/api/public/geocode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
   id: '/api/public/manifest',
   path: '/api/public/manifest',
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
+  '/api/public/geocode': typeof ApiPublicGeocodeRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/review/$id': typeof ReviewIdRoute
   '/admin': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
+  '/api/public/geocode': typeof ApiPublicGeocodeRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/review/$id': typeof ReviewIdRoute
   '/admin/': typeof AdminIndexRoute
   '/api/public/calendar': typeof ApiPublicCalendarRoute
+  '/api/public/geocode': typeof ApiPublicGeocodeRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/new-booking': typeof ApiPublicNewBookingRoute
   '/api/public/send-notification': typeof ApiPublicSendNotificationRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
+    | '/api/public/geocode'
     | '/api/public/manifest'
     | '/api/public/new-booking'
     | '/api/public/send-notification'
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/admin'
     | '/api/public/calendar'
+    | '/api/public/geocode'
     | '/api/public/manifest'
     | '/api/public/new-booking'
     | '/api/public/send-notification'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/admin/'
     | '/api/public/calendar'
+    | '/api/public/geocode'
     | '/api/public/manifest'
     | '/api/public/new-booking'
     | '/api/public/send-notification'
@@ -350,6 +362,7 @@ export interface RootRouteChildren {
   ReviewIdRoute: typeof ReviewIdRoute
   AdminIndexRoute: typeof AdminIndexRoute
   ApiPublicCalendarRoute: typeof ApiPublicCalendarRoute
+  ApiPublicGeocodeRoute: typeof ApiPublicGeocodeRoute
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicNewBookingRoute: typeof ApiPublicNewBookingRoute
   ApiPublicSendNotificationRoute: typeof ApiPublicSendNotificationRoute
@@ -499,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/geocode': {
+      id: '/api/public/geocode'
+      path: '/api/public/geocode'
+      fullPath: '/api/public/geocode'
+      preLoaderRoute: typeof ApiPublicGeocodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/manifest': {
       id: '/api/public/manifest'
       path: '/api/public/manifest'
@@ -558,6 +578,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIdRoute: ReviewIdRoute,
   AdminIndexRoute: AdminIndexRoute,
   ApiPublicCalendarRoute: ApiPublicCalendarRoute,
+  ApiPublicGeocodeRoute: ApiPublicGeocodeRoute,
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicNewBookingRoute: ApiPublicNewBookingRoute,
   ApiPublicSendNotificationRoute: ApiPublicSendNotificationRoute,
