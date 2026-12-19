@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { isRecoveryHash, passwordRecoveryError, RECOVERY_FLAG } from "@/lib/password-recovery";
+import { isRecoveryHash, LANDING_HASH, linkErrorInHash, passwordRecoveryError, RECOVERY_FLAG } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({ meta: [
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const qc = useQueryClient();
   const [state, setState] = useState<"checking" | "ready" | "invalid">("checking");
+  const [usedLink, setUsedLink] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   useEffect(() => {
@@ -28,7 +29,8 @@ function ResetPasswordPage() {
     let recovered = false;
     let flagged = false;
     try { flagged = sessionStorage.getItem(RECOVERY_FLAG) === "1"; sessionStorage.removeItem(RECOVERY_FLAG); } catch { /* storage unavailable */ }
-    const recoveryHash = isRecoveryHash(window.location.hash) || flagged;
+    const recoveryHash = isRecoveryHash(LANDING_HASH) || isRecoveryHash(window.location.hash) || flagged;
+    if (linkErrorInHash(LANDING_HASH)) setUsedLink(true);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
         recovered = true;
@@ -58,7 +60,7 @@ function ResetPasswordPage() {
     <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground"><Lock className="size-6" /></div>
     <h1 className="mt-6 text-center font-display text-2xl font-bold">Нова парола</h1>
     {state === "checking" && <p role="status" className="mt-6 text-center text-muted-foreground">Проверка на линка…</p>}
-    {state === "invalid" && <p role="alert" className="mt-6 text-center text-sm text-destructive">Линкът е невалиден или е изтекъл. Поискайте нов от „Забравена парола?“ на страницата за вход.</p>}
+    {state === "invalid" && <p role="alert" className="mt-6 text-center text-sm text-destructive">{usedLink ? "Този линк вече е използван или е изтекъл." : "Линкът е невалиден или е изтекъл."} Работи само <b>последният</b> изпратен линк и само веднъж. Поискайте нов от <Link to="/admin/login" className="underline">„Забравена парола?“</Link> и отворете най-новото писмо.</p>}
     {reset.isSuccess ? <p role="status" className="mt-6 text-center text-primary">Паролата е променена успешно. Влезте с новата си парола.</p> : state === "ready" && <form className="mt-8 space-y-3" onSubmit={(e) => { e.preventDefault(); reset.mutate(); }}>
       <label className="block text-sm">Нова парола<input className="field mt-2" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <label className="block text-sm">Повторете паролата<input className="field mt-2" type="password" autoComplete="new-password" required minLength={8} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} /></label>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isRecoveryHash, passwordRecoveryError } from "@/lib/password-recovery";
+import { linkErrorInHash } from "@/lib/password-recovery";
 
 describe("salon password recovery", () => {
   it("accepts only a recovery hash without provider errors", () => {
@@ -14,5 +15,11 @@ describe("salon password recovery", () => {
   });
   it("requires matching passwords", () => {
     expect(passwordRecoveryError("12345678", "87654321")).toBe("Паролите не съвпадат.");
+  });
+});
+describe("linkErrorInHash", () => {
+  it("spots expired or used links", () => {
+    expect(linkErrorInHash("#error=access_denied&error_code=otp_expired")).toBe(true);
+    expect(linkErrorInHash("#access_token=x&type=recovery")).toBe(false);
   });
 });

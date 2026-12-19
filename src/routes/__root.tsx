@@ -9,8 +9,8 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { isRecoveryHash, LANDING_HASH, RECOVERY_FLAG } from "@/lib/password-recovery";
 import { supabase } from "@/lib/supabase";
-import { isRecoveryHash, RECOVERY_FLAG } from "@/lib/password-recovery";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -145,8 +145,8 @@ function RootComponent() {
 function RecoveryRedirect() {
   useEffect(() => {
     if (window.location.pathname === "/reset-password") return;
-    if (isRecoveryHash(window.location.hash)) {
-      window.location.replace(`/reset-password${window.location.hash}`);
+    if (isRecoveryHash(LANDING_HASH)) {
+      window.location.replace(`/reset-password${LANDING_HASH}`);
       return;
     }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
