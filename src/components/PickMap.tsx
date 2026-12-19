@@ -39,7 +39,15 @@ export default function PickMap({
     if (!m) return;
     if (!value) { marker.current?.remove(); marker.current = null; return; }
     if (marker.current) marker.current.setLatLng(value);
-    else marker.current = L.marker(value, { icon }).addTo(m);
+    else {
+      marker.current = L.marker(value, { icon, draggable: true }).addTo(m);
+      marker.current.on("dragend", () => {
+        const p = marker.current?.getLatLng();
+        if (p) pick.current([p.lat, p.lng]);
+      });
+    }
+    // Bring the point into a street-level view (after address search, GPS, or a tap on a zoomed-out map).
+    if (m.getZoom() < 16 || !m.getBounds().pad(-0.2).contains(value)) m.setView(value, Math.max(m.getZoom(), 17));
   }, [value]);
 
   return <div ref={el} className="h-full w-full" />;

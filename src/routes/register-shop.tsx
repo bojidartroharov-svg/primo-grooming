@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowLeft, Check, Loader2, Store } from "lucide-react";
+import { ArrowLeft, Check, Loader2, LocateFixed, Search, Store } from "lucide-react";
+import { currentPosition, geocodeAddress } from "@/lib/geocode";
 import { clean, isBot } from "@/lib/antispam";
 import { formatEUR, isPlanId, PENDING_PLAN_KEY, PLANS, yearlyPrice, type PlanId } from "@/lib/plans";
 import { toast } from "sonner";
@@ -118,6 +119,25 @@ function RegisterPage() {
   };
 
   const coords: [number, number] | null = f.lat !== "" && f.lng !== "" && !isNaN(+f.lat) && !isNaN(+f.lng) ? [+f.lat, +f.lng] : null;
+  const [locating, setLocating] = useState<"address" | "gps" | null>(null);
+  const [locateMsg, setLocateMsg] = useState("");
+  const setPoint = ([la, ln]: [number, number]) => setF((p) => ({ ...p, lat: la.toFixed(6), lng: ln.toFixed(6) }));
+  const findAddress = async () => {
+    if (!f.address.trim()) return setLocateMsg("Първо напиши адреса горе.");
+    setLocating("address"); setLocateMsg("");
+    try {
+      const p = await geocodeAddress(f.address, f.city);
+      if (p) { setPoint(p); setLocateMsg("Намерихме адреса. Провери дали точката е на правилното място."); }
+      else setLocateMsg("Не намерихме този адрес. Докосни картата на мястото на салона.");
+    } catch { setLocateMsg("Търсенето не сработи. Докосни картата на мястото на салона."); }
+    finally { setLocating(null); }
+  };
+  const locateMe = async () => {
+    setLocating("gps"); setLocateMsg("");
+    try { setPoint(await currentPosition()); setLocateMsg("Сложихме точката там, където си сега."); }
+    catch (e) { setLocateMsg((e as Error).message); }
+    finally { setLocating(null); }
+  };
   const Err = ({ k }: { k: string }) => (errors[k] ? <p className="text-sm text-destructive">{errors[k]}</p> : null);
 
   if (reg.isSuccess)
@@ -182,23 +202,36 @@ function RegisterPage() {
           <label className="block space-y-1"><span className="eyebrow">Телефон за контакти на салона *</span>
             <input className="field" type="tel" inputMode="tel" placeholder="напр. 088 812 3456" value={f.phone} maxLength={20} onChange={set("phone")} /><Err k="phone" /></label>
           <label className="block space-y-1"><span className="eyebrow">Адрес *</span>
-            <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} /><Err k="address" /></label>
+            <input className="field" value={f.address} maxLength={200} placeholder="ул. Граф Игнатиев 10" onChange={set("address")} onBlur={() => { if (!coords) void findAddress(); }} /><Err k="address" /></label>
         </section>
 
         <section className="space-y-3">
           <h2 className="section-title">Местоположение *</h2>
-          <p className="text-sm text-muted-foreground">Докосни картата, за да поставиш точката на салона.</p>
+          <p className="text-sm text-muted-foreground">Намираме салона по адреса. Ако точката не е точно на входа, премести я с пръст.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="chip gap-1.5" disabled={locating !== null} onClick={() => void findAddress()}>
+              {locating === "address" ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}Намери адреса на картата
+            </button>
+            <button type="button" className="chip gap-1.5" disabled={locating !== null} onClick={() => void locateMe()}>
+              {locating === "gps" ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}В салона съм сега
+            </button>
+          </div>
+          {locateMsg && <p role="status" className="text-sm text-muted-foreground">{locateMsg}</p>}
           <div className="relative z-0 h-72 w-full overflow-hidden rounded-2xl border border-border bg-card">
             {mounted && (
               <Suspense fallback={null}>
-                <PickMap value={coords} onPick={([la, ln]) => setF((p) => ({ ...p, lat: la.toFixed(6), lng: ln.toFixed(6) }))} />
+                <PickMap value={coords} onPick={setPoint} />
               </Suspense>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input className="field" inputMode="decimal" placeholder="Latitude" value={f.lat} onChange={set("lat")} />
-            <input className="field" inputMode="decimal" placeholder="Longitude" value={f.lng} onChange={set("lng")} />
-          </div>
+          {coords && <p className="flex items-center gap-1.5 text-sm text-primary"><Check className="size-4" />Точката е поставена.</p>}
+          <details className="text-sm text-muted-foreground">
+            <summary className="cursor-pointer">Въведи координати ръчно</summary>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <input className="field" inputMode="decimal" placeholder="Latitude" value={f.lat} onChange={set("lat")} />
+              <input className="field" inputMode="decimal" placeholder="Longitude" value={f.lng} onChange={set("lng")} />
+            </div>
+          </details>
           <Err k="coords" />
         </section>
 
