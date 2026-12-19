@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { formatCountdown, useCooldown } from "@/lib/cooldown";
 import { SocialLogin } from "@/components/SocialLogin";
 
 export const Route = createFileRoute("/admin/login")({
@@ -26,14 +27,19 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [forgotPassword, setForgotPassword] = useState(false);
+  const cooldown = useCooldown();
 
   const recovery = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
       });
-      if (error) throw new Error(`Не успяхме да изпратим линка. ${error.message}`);
+      if (error) {
+        if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) throw new Error("Изпратихме писмо преди малко. Изчакайте минута и опитайте пак.");
+        throw new Error(`Не успяхме да изпратим линка. ${error.message}`);
+      }
     },
+    onSuccess: () => cooldown.start(),
   });
 
   const login = useMutation({
@@ -64,8 +70,8 @@ function LoginPage() {
         {!forgotPassword && login.error && <p role="alert" className="text-sm text-destructive">{(login.error as Error).message}</p>}
         {forgotPassword && recovery.error && <p role="alert" className="text-sm text-destructive">{recovery.error.message}</p>}
         {forgotPassword && recovery.isSuccess && <p role="status" className="text-sm text-primary">Ако има профил с този имейл, ще получите линк за нова парола. Проверете и папка „Спам“.</p>}
-        <button className="btn-primary w-full" disabled={!email || (forgotPassword ? recovery.isPending || recovery.isSuccess : !password || login.isPending)}>
-          {forgotPassword ? (recovery.isPending ? "Изпращане…" : "Изпрати линк за нова парола") : (login.isPending ? "Проверка…" : "Вход")}
+        <button className="btn-primary w-full" disabled={!email || (forgotPassword ? recovery.isPending || cooldown.left > 0 : !password || login.isPending)}>
+          {forgotPassword ? (recovery.isPending ? "Изпращане…" : cooldown.left > 0 ? `Изпрати отново след ${formatCountdown(cooldown.left)}` : recovery.isSuccess ? "Изпрати линка отново" : "Изпрати линк за нова парола") : (login.isPending ? "Проверка…" : "Вход")}
         </button>
       </form>
       <button type="button" className="mt-4 text-center text-sm text-primary" onClick={() => { setForgotPassword(!forgotPassword); recovery.reset(); login.reset(); }}>

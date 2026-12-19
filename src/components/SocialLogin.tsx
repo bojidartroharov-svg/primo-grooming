@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, Mail } from "lucide-react";
 import { sendEmailCode, verifyEmailCode } from "@/lib/account";
 import { signInWith, type Provider } from "@/lib/account";
+import { formatCountdown, useCooldown } from "@/lib/cooldown";
 
 const APPLE_ENABLED = false;
 
@@ -42,11 +43,13 @@ function EmailLogin({ next }: { next: string }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [resent, setResent] = useState(false);
+  const cooldown = useCooldown();
   const send = async () => {
     setError("");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("Въведи валиден имейл.");
     setBusy(true);
-    try { await sendEmailCode(email.trim(), next); setSent(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await sendEmailCode(email.trim(), next); if (sent) setResent(true); setSent(true); cooldown.start(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const verify = async () => {
     setError("");
@@ -63,7 +66,13 @@ function EmailLogin({ next }: { next: string }) {
           value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
         <button className="btn-primary !h-11 w-full gap-2" disabled={busy} onClick={() => void verify()}>{busy && <Loader2 className="size-4 animate-spin" />}Влез</button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <button className="w-full text-center text-xs text-muted-foreground underline" onClick={() => { setSent(false); setCode(""); }}>Друг имейл / изпрати пак</button>
+        {resent && cooldown.left > 0 && <p role="status" className="text-center text-xs text-primary">Изпратихме нов код.</p>}
+        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+          <button type="button" className="font-semibold text-primary disabled:font-normal disabled:text-muted-foreground" disabled={busy || cooldown.left > 0} onClick={() => void send()}>
+            {cooldown.left > 0 ? `Нов код след ${formatCountdown(cooldown.left)}` : "Изпрати нов код"}
+          </button>
+          <button type="button" className="text-muted-foreground underline" onClick={() => { setSent(false); setResent(false); setCode(""); setError(""); }}>Друг имейл</button>
+        </div>
       </div>
     );
   }
