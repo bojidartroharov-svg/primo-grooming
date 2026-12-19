@@ -3,11 +3,13 @@ import { MapPin } from "lucide-react";
 import { suggestAddresses, type AddressSuggestion } from "@/lib/geocode";
 
 /** Address field that suggests real addresses while typing (OpenStreetMap). */
-export function AddressInput({ value, city, onChange, onPick, onBlur }: {
+export function AddressInput({ value, city, onChange, onPick, onPreview, onBlur }: {
   value: string;
   city: string;
   onChange: (v: string) => void;
   onPick: (s: AddressSuggestion) => void;
+  /** Called with the best match while typing, so the map can follow along. */
+  onPreview?: (s: AddressSuggestion) => void;
   onBlur?: () => void;
 }) {
   const [items, setItems] = useState<AddressSuggestion[]>([]);
@@ -15,15 +17,17 @@ export function AddressInput({ value, city, onChange, onPick, onBlur }: {
   const [active, setActive] = useState(-1);
   const typed = useRef(false);
   const picked = useRef(false);
+  const preview = useRef(onPreview);
+  preview.current = onPreview;
 
   useEffect(() => {
     if (!typed.current || value.trim().length < 3) { setItems([]); return; }
     const ctrl = new AbortController();
     const t = window.setTimeout(() => {
       suggestAddresses(value, city, ctrl.signal)
-        .then((r) => { setItems(r); setActive(-1); setOpen(true); })
+        .then((r) => { setItems(r); setActive(-1); setOpen(true); const best = r[0]; if (best) preview.current?.(best); })
         .catch(() => { /* typing on; ignore aborted or failed lookups */ });
-    }, 350);
+    }, 300);
     return () => { window.clearTimeout(t); ctrl.abort(); };
   }, [value, city]);
 

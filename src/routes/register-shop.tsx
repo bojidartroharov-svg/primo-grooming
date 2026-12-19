@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowLeft, Check, Loader2, LocateFixed, Search, Store } from "lucide-react";
+import { ArrowLeft, Check, Loader2, LocateFixed, Store } from "lucide-react";
 import { currentPosition, geocodeAddress } from "@/lib/geocode";
 import { AddressInput } from "@/components/AddressInput";
 import { clean, isBot } from "@/lib/antispam";
@@ -206,16 +206,14 @@ function RegisterPage() {
             <AddressInput value={f.address} city={f.city}
               onChange={(v) => setF((p) => ({ ...p, address: v }))}
               onPick={(sug) => { setF((p) => ({ ...p, address: sug.address, city: p.city.trim() ? p.city : sug.city })); setPoint(sug.point); setLocateMsg("Точката е на избрания адрес. Ако не е точно на входа, премести я."); }}
+              onPreview={(sug) => { setPoint(sug.point); setLocateMsg("Картата следва адреса. Избери точния от списъка или премести точката."); }}
               onBlur={() => { if (!coords) void findAddress(); }} /><Err k="address" /></label>
         </section>
 
         <section className="space-y-3">
           <h2 className="section-title">Местоположение *</h2>
-          <p className="text-sm text-muted-foreground">Намираме салона по адреса. Ако точката не е точно на входа, премести я с пръст.</p>
+          <p className="text-sm text-muted-foreground">Точката се мести сама, докато пишеш адреса. Ако не е точно на входа, премести я с пръст.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="chip gap-1.5" disabled={locating !== null} onClick={() => void findAddress()}>
-              {locating === "address" ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}Намери адреса на картата
-            </button>
             <button type="button" className="chip gap-1.5" disabled={locating !== null} onClick={() => void locateMe()}>
               {locating === "gps" ? <Loader2 className="size-4 animate-spin" /> : <LocateFixed className="size-4" />}В салона съм сега
             </button>

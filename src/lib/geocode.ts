@@ -67,11 +67,46 @@ export function parsePhoton(data: unknown): AddressSuggestion[] {
   return out;
 }
 
+/** Best first: same city as typed, then a house-number match when the person typed a number. */
+export function rankSuggestions(items: AddressSuggestion[], text: string, city: string): AddressSuggestion[] {
+  const c = city.trim().toLowerCase();
+  const num = text.match(/\d+[а-яa-z]?/i)?.[0]?.toLowerCase();
+  const score = (s: AddressSuggestion) =>
+    (c && s.city.toLowerCase() === c ? 2 : 0) + (num && s.address.toLowerCase().endsWith(` ${num}`) ? 1 : 0);
+  return items.map((s, i) => ({ s, i, k: score(s) })).sort((a, b) => b.k - a.k || a.i - b.i).map((x) => x.s);
+}
+
 /** Suggestions for what the person has typed so far (Bulgaria only). */
 export async function suggestAddresses(text: string, city: string, signal?: AbortSignal): Promise<AddressSuggestion[]> {
   const q = geocodeQuery(text, city);
   if (text.trim().length < 3) return [];
-  const res = await fetch(`/api/public/geocode?suggest=${encodeURIComponent(q)}`, signal ? { signal } : {});
+  const init = signal ? { signal } : {};
+  // Straight to Photon from the browser first (fast, spreads load); our server is the fallback.
+  try {
+    const direct = await fetch(`https://photon.komoot.io/api/?limit=6&bbox=22.3,41.2,28.7,44.3&lat=42.6977&lon=23.3219&q=${encodeURIComponent(q)}`, init);
+    if (direct.ok) return rankSuggestions(parsePhoton(await direct.json()), text, city);
+  } catch (e) {
+    if (signal?.aborted) throw e;
+  }
+  const res = await fetch(`/api/public/geocode?suggest=${encodeURIComponent(q)}`, init);
   if (!res.ok) return [];
-  return parsePhoton(await res.json());
+  return rankSuggestions(parsePhoton(await res.json()), text, city);
+}
+
+type NominatimAddress = { road?: string; house_number?: string; city?: string; town?: string; village?: string; suburb?: string; city_district?: string; quarter?: string };
+type NominatimRow = { lat?: string; lon?: string; name?: string; address?: NominatimAddress };
+
+export function nominatimToFeatures(rows: unknown) {
+  if (!Array.isArray(rows)) return [];
+  return (rows as NominatimRow[]).map((r) => {
+    const a: NominatimAddress = r.address ?? {};
+    return {
+      geometry: { coordinates: [Number(r.lon), Number(r.lat)] },
+      properties: {
+        name: r.name && r.name !== a.road ? r.name : undefined,
+        street: a.road, housenumber: a.house_number,
+        city: a.city ?? a.town ?? a.village, district: a.suburb ?? a.city_district ?? a.quarter,
+      },
+    };
+  });
 }

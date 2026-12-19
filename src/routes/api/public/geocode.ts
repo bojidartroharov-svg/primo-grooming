@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { nominatimToFeatures } from "@/lib/geocode";
 
 // Address lookups go through our server: no browser CORS/ad-block problems, and we can send the
 // identifying User-Agent that the OpenStreetMap services ask for.
@@ -15,12 +16,22 @@ export const Route = createFileRoute("/api/public/geocode")({
       const upstream = suggest
         ? `https://photon.komoot.io/api/?limit=6&bbox=22.3,41.2,28.7,44.3&lat=42.6977&lon=23.3219&q=${encodeURIComponent(suggest)}`
         : `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=bg&accept-language=bg&q=${encodeURIComponent(q)}`;
+      const get = async (u: string) => {
+        const res = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json() as Promise<unknown>;
+      };
       try {
-        const res = await fetch(upstream, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-        if (!res.ok) return json(suggest ? { features: [] } : [], 502);
-        return json(await res.json(), 200, "public, max-age=3600");
+        return json(await get(upstream), 200, "public, max-age=3600");
       } catch {
-        return json(suggest ? { features: [] } : [], 504);
+        if (!suggest) return json([], 502);
+      }
+      // Photon unreachable from here: fall back to Nominatim and answer in Photon's shape.
+      try {
+        const rows = await get(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=bg&accept-language=bg&q=${encodeURIComponent(suggest)}`);
+        return json({ features: nominatimToFeatures(rows) }, 200, "public, max-age=3600");
+      } catch {
+        return json({ features: [] }, 502);
       }
     },
   } },
@@ -29,3 +40,4 @@ export const Route = createFileRoute("/api/public/geocode")({
 function json(body: unknown, status: number, cache = "no-store") {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": cache } });
 }
+

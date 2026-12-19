@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { geocodeQuery, parseGeocode, parsePhoton } from "@/lib/geocode";
+import { geocodeQuery, nominatimToFeatures, parseGeocode, parsePhoton, rankSuggestions } from "@/lib/geocode";
 
 describe("geocode", () => {
   it("adds the city unless the address already has it", () => {
@@ -26,5 +26,20 @@ describe("parsePhoton", () => {
     expect(r).toHaveLength(2);
     expect(r[0]).toEqual({ label: "Граф Игнатиев 1, Център, София", address: "Граф Игнатиев 1", city: "София", point: [42.69, 23.32] });
     expect(r[1]?.label).toBe("Мост на дружбата · бул. Драган Цанков, София");
+  });
+});
+
+describe("nominatimToFeatures", () => {
+  it("turns Nominatim rows into suggestions", () => {
+    const f = nominatimToFeatures([{ lat: "42.69", lon: "23.32", name: "", address: { road: "Граф Игнатиев", house_number: "10", city: "София", suburb: "Център" } }]);
+    expect(parsePhoton({ features: f })).toEqual([{ label: "Граф Игнатиев 10, Център, София", address: "Граф Игнатиев 10", city: "София", point: [42.69, 23.32] }]);
+  });
+});
+
+describe("rankSuggestions", () => {
+  const mk = (address: string, city: string) => ({ label: `${address}, ${city}`, address, city, point: [0, 0] as [number, number] });
+  it("puts the typed city and house number first", () => {
+    const r = rankSuggestions([mk("Витоша 40", "Банкя"), mk("бул. Витоша", "София"), mk("бул. Витоша 40", "София")], "витоша 40", "София");
+    expect(r.map((x) => x.label)).toEqual(["бул. Витоша 40, София", "бул. Витоша, София", "Витоша 40, Банкя"]);
   });
 });
