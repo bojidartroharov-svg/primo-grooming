@@ -16,6 +16,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, fetchShopPage, prefetch, todayStr } from "@/lib/supabase";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
 import { WaitlistOffer } from "@/components/WaitlistOffer";
+import { buildPairSlots, secondStart, type PairPlan } from "@/lib/pairs";
 import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
@@ -68,6 +69,10 @@ function BookingPage() {
   const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Booking for two people (e.g. father and son): same time with two specialists, or back to back.
+  const [forTwo, setForTwo] = useState(false);
+  const [secondName, setSecondName] = useState("");
+  const [bookedPair, setBookedPair] = useState<{ plan: PairPlan; second: string } | null>(null);
   // Signed-in client: fill in name and phone from the profile.
   const { user } = useUser();
   const profile = useQuery({ queryKey: ["profile", user?.id], queryFn: () => fetchProfile(user!.id), enabled: !!user });
@@ -99,6 +104,40 @@ function BookingPage() {
       const cleanName = clean(name, MAX_NAME);
       if (!cleanName) throw new Error("Въведете име.");
       if (!phoneClean) throw new Error(PHONE_ERR);
+      if (forTwo) {
+        const cleanSecond = clean(secondName, MAX_NAME);
+        if (!cleanSecond) throw new Error("Въведете името на втория човек.");
+        const duration = service?.duration_minutes ?? 30;
+        const plans = pairSlots.find((x) => x.time === time)?.plans ?? [];
+        if (plans.length === 0) throw new Error("Този час вече не е свободен за двама. Моля, изберете друг.");
+        const ids = [crypto.randomUUID(), crypto.randomUUID()];
+        for (const plan of plans) {
+          const [s1, s2] = plan.kind === "together" ? plan.staff : [plan.staff, plan.staff];
+          const base = { tenant_id: tid, service_id: serviceId, client_phone: phoneClean, status: "confirmed" };
+          // Both rows in one request: the database saves both or neither.
+          const { error } = await supabase.from("appointments").insert([
+            { ...base, id: ids[0], staff_id: s1, client_name: cleanName, start_time: sofiaToUtc(date, time) },
+            { ...base, id: ids[1], staff_id: s2, client_name: cleanSecond, start_time: sofiaToUtc(date, secondStart(time, plan, duration)) },
+          ]);
+          if (error) { if (/slot_taken/.test(error.message)) continue; throw new Error(error.message); }
+          const nameOf = (id: string) => barbers.find((b) => String(b.id) === id)?.name ?? "";
+          setBookedWith(plan.kind === "together" ? `${nameOf(s1)} и ${nameOf(s2)}` : nameOf(s1));
+          setBookedStaffId(s1);
+          setBookedPair({ plan, second: cleanSecond });
+          for (const id of ids) {
+            void fetch("/api/public/new-booking", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ booking_id: id, tenant_id: tid }), keepalive: true,
+            }).catch(() => {});
+          }
+          if (user && !profile.data?.phone) void saveProfile(user.id, { full_name: cleanName, phone: phoneClean }).catch(() => {});
+          markBooking();
+          return { booking_id: ids[0]!, tenant_id: tid, phone_number: phoneClean };
+        }
+        void refetchBusy();
+        setTime("");
+        throw new Error("Този час току-що беше зает. Моля, изберете друг.");
+      }
       // A chosen barber, or — for "any barber" — every free barber for that time, least busy first.
       const candidates = staffId === ANY ? (slots.find((x) => x.time === time)?.staffIds ?? []) : [staffId];
       if (candidates.length === 0) throw new Error("Този час вече е зает. Моля, изберете друг.");
@@ -171,9 +210,21 @@ function BookingPage() {
     return daySlots(day, duration, busyQueries[0]?.data ?? [], minStart).map((x) => ({ ...x, staffIds: x.available ? [staffId] : [] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anyBarber, staffId, day.open_time, day.close_time, day.active, day.slots?.join(","), service, busyKey, date, barbers.length]);
+  const pairSlots = useMemo(() => {
+    if (!forTwo) return [];
+    const duration = service?.duration_minutes ?? 30;
+    const minStart = date === todayStr() ? nowMin : -1;
+    const ids = anyBarber ? barbers.map((b) => String(b.id)) : staffId ? [staffId] : [];
+    return buildPairSlots(
+      ids.map((id, i) => ({ id, day: dayScheduleFor(date, scheduleOf(barbers.find((b) => String(b.id) === id))), busy: busyQueries[i]?.data ?? [] })),
+      duration, minStart, anyBarber ? undefined : staffId,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forTwo, anyBarber, staffId, service, busyKey, date, barbers.length]);
+  const shown: SlotOption[] = forTwo ? pairSlots.map((p) => ({ time: p.time, available: p.available, staffIds: [] })) : slots;
   useEffect(() => {
-    if (time && !slots.find((s) => s.time === time && s.available)) setTime("");
-  }, [slots, time]);
+    if (time && !shown.find((s) => s.time === time && s.available)) setTime("");
+  }, [shown, time]);
   const days = useMemo(() => nextDays(todayStr(), 14), []);
   const dayClosed = (d: string) =>
     barber ? !dayScheduleFor(d, scheduleOf(barber)).active
@@ -187,7 +238,7 @@ function BookingPage() {
   const phoneClean = normalizeBgPhone(phone);
   const phoneValid = phoneClean !== null;
   const [phoneTouched, setPhoneTouched] = useState(false);
-  const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim();
+  const ready = !dayOff && phoneValid && serviceId && staffId && date && time && name.trim() && phone.trim() && (!forTwo || secondName.trim().length >= 2);
 
   if (book.isSuccess) {
     const remind = t && service ? { shop: t.slug, service: String(service.id), start: sofiaToUtc(date, time), staff: bookedStaffId || undefined, b: book.data?.booking_id } : null;
@@ -205,6 +256,12 @@ function BookingPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               {[service?.name, bookedWith && `при ${bookedWith}`].filter(Boolean).join(" ")}
             </p>
+            {bookedPair && (
+              <p className="mt-2 text-sm">
+                Записани сте двамата: <b>{name.trim()}</b> и <b>{bookedPair.second}</b>
+                {bookedPair.plan.kind === "together" ? " — едновременно." : ` — един след друг (${time} и ${secondStart(time, bookedPair.plan, service?.duration_minutes ?? 30)}).`}
+              </p>
+            )}
             {(t?.address ?? t?.city) && <p className="mt-1 text-sm text-muted-foreground">{t?.address ?? t?.city}</p>}
           </div>
           {remind && ics && (
@@ -225,7 +282,7 @@ function BookingPage() {
               Не можеш да дойдеш? Откажи часа
             </Link>
           )}
-          <button className="mt-4 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); }}>Нова резервация</button>
+          <button className="mt-4 text-sm font-semibold text-primary" onClick={() => { book.reset(); setTime(""); setBookedPair(null); }}>Нова резервация</button>
         </main>
       </div>
     );
@@ -344,16 +401,25 @@ function BookingPage() {
             Друга дата:
             <input type="date" className="field !h-9 !w-auto !text-sm" value={date} min={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
+          <button type="button" role="switch" aria-checked={forTwo} onClick={() => { setForTwo((v) => !v); setTime(""); }}
+            className="chip mt-3 gap-1.5" data-active={forTwo}>
+            <Users className="size-4" />{forTwo ? "Час за двама ✓" : "Час за двама"}
+          </button>
+          {forTwo && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {anyBarber ? "Показваме часове, в които двама специалисти са свободни едновременно, или един може да ви поеме един след друг." : `Един след друг при избрания специалист — нужно е двойно време (${(service?.duration_minutes ?? 30) * 2} мин).`}
+            </p>
+          )}
           {dayOff ? (
             <p className="mt-3 rounded-2xl bg-muted p-4 text-center font-semibold text-muted-foreground">Почивен ден</p>
           ) : !serviceId || !staffId ? (
             <p className="mt-3 text-sm text-muted-foreground">Избери услуга и {cat.staff.toLowerCase()}, за да видиш свободните часове.</p>
           ) : (
             <div className="mt-3 grid grid-cols-4 gap-2">
-              {slots.map((s) => (
+              {shown.map((s) => (
                 <button key={s.time} disabled={!s.available} onClick={() => setTime(s.time)} className="slot" data-active={time === s.time}>{s.time}</button>
               ))}
-              {slots.every((s) => !s.available) && (tid ? (
+              {shown.every((s) => !s.available) && (tid ? (
                 <WaitlistOffer tenantId={tid} staffId={anyBarber ? null : staffId} serviceId={serviceId || null} date={date}
                   dateLabel={`${date.slice(8, 10)}.${date.slice(5, 7)}`} name={name} phone={phone} onName={setName} onPhone={setPhone} />
               ) : <p className="col-span-4 text-sm text-muted-foreground">Няма свободни часове за този ден.</p>)}
@@ -364,6 +430,7 @@ function BookingPage() {
         <section className="space-y-3">
           <h2 className="section-title">4. Твоите данни</h2>
           <input className="field" placeholder="Твоето име" autoComplete="name" value={name} maxLength={MAX_NAME} onChange={(e) => setName(e.target.value)} />
+          {forTwo && <input className="field" placeholder="Име на втория човек" value={secondName} maxLength={MAX_NAME} onChange={(e) => setSecondName(e.target.value)} />}
           <input className="field" type="tel" inputMode="tel" autoComplete="tel" placeholder="Телефон, напр. 088 812 3456" value={phone} maxLength={20} aria-invalid={phoneTouched && !phoneValid} onBlur={() => setPhoneTouched(true)} onChange={(e) => setPhone(e.target.value)} />
           <input className="hp-field" name="website_hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
           {(phoneTouched || phone.replace(/\D/g, "").length >= 10) && !phoneValid && <p className="text-sm text-destructive">{PHONE_ERR}</p>}
