@@ -5,6 +5,7 @@ import { Check, LogOut, Phone, Plus, UserX, X } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualBooking } from "@/components/admin/ManualBooking";
 import { AskForReview } from "@/components/admin/AskForReview";
+import { SeriesControls, useSeriesTopUp } from "@/components/admin/SeriesControls";
 import { fetchAppointments, formatPrice, signOutOwner, todayStr, type Staff } from "@/lib/supabase";
 import { setMyAppointmentStatus } from "@/lib/staff";
 import { sofiaTime } from "@/lib/time";
@@ -19,6 +20,7 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
   const me = staff[idx]!;
   const [date, setDate] = useState(todayStr());
   const [adding, setAdding] = useState(false);
+  const series = useSeriesTopUp(me.tenant_id);
   const appts = useQuery({
     queryKey: ["appts", me.tenant_id, date, String(me.id)],
     queryFn: () => fetchAppointments(date, String(me.id), me.tenant_id),
@@ -64,6 +66,10 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
                   </div>
                   {a.client_phone && <a href={`tel:${a.client_phone}`} className="mt-0.5 inline-flex items-center gap-1 text-sm text-primary"><Phone className="size-3.5" />{a.client_phone}</a>}
                   <p className="mt-1 text-sm text-muted-foreground">{a.services?.name}{a.services ? ` · ${formatPrice(a.services.price_bgn)}` : ""}</p>
+                  {a.series_id && (
+                    <SeriesControls seriesId={a.series_id} intervalWeeks={series.data?.get(a.series_id)?.interval_weeks}
+                      active={series.data?.get(a.series_id)?.active} canStop={a.status === "confirmed"} />
+                  )}
                 </div>
               </div>
               {a.status === "confirmed" && (

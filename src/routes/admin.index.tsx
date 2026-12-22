@@ -19,6 +19,7 @@ import { AskForReview } from "@/components/admin/AskForReview";
 import { newIds } from "@/lib/owner-alerts";
 import { fetchClientHistory, phoneKey, summarizeClients } from "@/lib/clients";
 import { ClientBadge } from "@/components/admin/ClientBadge";
+import { SeriesControls, useSeriesTopUp } from "@/components/admin/SeriesControls";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { fetchStaffInvites, saveStaffExtras, unlinkStaff } from "@/lib/staff";
 import { PortfolioEditor } from "@/components/admin/PortfolioEditor";
@@ -115,6 +116,7 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const [adding, setAdding] = useState(false);
+  const series = useSeriesTopUp(tenantId);
   const appts = useQuery({
     queryKey: ["appts", tenantId, date, staffId],
     queryFn: () => fetchAppointments(date, staffId, tenantId),
@@ -244,6 +246,10 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
                       <p className="mt-2 text-sm text-muted-foreground">
                         {a.services?.name} · <span className="text-foreground">{a.services ? formatPrice(a.services.price_bgn) : ""}</span> · {a.staff?.name}
                       </p>
+                      {a.series_id && (
+                        <SeriesControls seriesId={a.series_id} intervalWeeks={series.data?.get(a.series_id)?.interval_weeks}
+                          active={series.data?.get(a.series_id)?.active} canStop={a.status === "confirmed"} />
+                      )}
                     </div>
                   </div>
                   {a.status === "completed" && (

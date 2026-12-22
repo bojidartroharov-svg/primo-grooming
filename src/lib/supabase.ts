@@ -27,6 +27,8 @@ export type Appointment = {
   staff_id: string | number;
   services: { name: string; price_bgn: number } | null;
   staff: { name: string } | null;
+  /** Set when the visit belongs to a weekly / bi-weekly series. */
+  series_id?: string | null;
 };
 
 async function unwrap<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -79,17 +81,20 @@ export const dayRange = (date: string) => sofiaDayRange(date);
 /** Today's date in Sofia. */
 export const todayStr = () => todaySofia();
 
-export function fetchAppointments(date: string, staffId: string, tenantId: string) {
+const APPT_COLS = "id,start_time,client_name,client_phone,status,staff_id,services(name,price_bgn),staff(name)";
+
+export async function fetchAppointments(date: string, staffId: string, tenantId: string) {
   const { start, end } = dayRange(date);
-  let q = supabase
-    .from("appointments")
-    .select("id,start_time,client_name,client_phone,status,staff_id,services(name,price_bgn),staff(name)")
-    .eq("tenant_id", tenantId)
-    .gte("start_time", start)
-    .lt("start_time", end)
-    .order("start_time");
-  if (staffId !== "all") q = q.eq("staff_id", staffId);
-  return unwrap<Appointment[]>(q as never);
+  const query = (cols: string) => {
+    let q = supabase.from("appointments").select(cols).eq("tenant_id", tenantId).gte("start_time", start).lt("start_time", end).order("start_time");
+    if (staffId !== "all") q = q.eq("staff_id", staffId);
+    return q;
+  };
+  const withSeries = await query(`${APPT_COLS},series_id`);
+  // Before the recurring-bookings SQL is run there is no series_id column: fall back quietly.
+  if (withSeries.error?.code === "42703") return unwrap<Appointment[]>(query(APPT_COLS) as never);
+  if (withSeries.error) throw new Error(withSeries.error.message);
+  return (withSeries.data ?? []) as unknown as Appointment[];
 }
 
 /** Prices are in euro (Bulgaria uses the euro since 1 Jan 2026). The column is still named price_bgn. */

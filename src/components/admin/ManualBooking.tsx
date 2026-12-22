@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus, Repeat as RepeatIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchBusy, fetchServices, fetchStaff, fetchTenant, supabase, todayStr } from "@/lib/supabase";
 import { dayScheduleFor, daySlots } from "@/lib/slots";
 import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
+import { createSeries, describeRepeat, nextDates, REPEAT_LABEL, shortDate, type Repeat } from "@/lib/recurring";
 
-/** Owner adds a booking that came by phone or walked in. */
+/** Owner or specialist adds a booking that came by phone or walked in — once, or every (other) week. */
 export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffId }: { tenantId: string; date: string; onClose: () => void; onlyStaffId?: string }) {
   const qc = useQueryClient();
   const tenant = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
@@ -21,6 +22,7 @@ export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffI
   const [time, setTime] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [repeat, setRepeat] = useState<Repeat>(0);
   const barber = barbers.find((b) => String(b.id) === (staffId || String(barbers[0]?.id ?? "")));
   const service = services.data?.find((s) => String(s.id) === (serviceId || String(services.data?.[0]?.id ?? "")));
 
@@ -42,6 +44,10 @@ export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffI
       if (name.trim().length < 2) throw new Error("Въведете име на клиента.");
       const cleanPhone = phone.trim() ? normalizeBgPhone(phone) : null;
       if (phone.trim() && !cleanPhone) throw new Error(PHONE_ERR);
+      if (repeat) {
+        const r = await createSeries({ tenantId, staffId: barber.id, serviceId: service.id, name: name.trim().slice(0, 60), phone: cleanPhone, date, time, repeat });
+        return { series: true as const, ...r };
+      }
       const row = {
         id: crypto.randomUUID(), tenant_id: tenantId, staff_id: barber.id, service_id: service.id,
         client_name: name.trim().slice(0, 60), client_phone: cleanPhone, start_time: sofiaToUtc(date, time), status: "confirmed",
@@ -54,9 +60,16 @@ export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffI
         if (error.code === "42501") throw new Error("Нямате права да добавяте часове. Изпълнете SQL файла от 18.12.");
         throw new Error(error.message);
       }
+      return { series: false as const, created: 1, skipped: [] as string[] };
     },
-    onSuccess: () => {
-      toast.success(`Часът е добавен: ${time}, ${name.trim()}`);
+    onSuccess: (r) => {
+      if (r.series) {
+        toast.success(`Повтарящ се час: ${name.trim()}, ${describeRepeat(date, time, repeat)}`, {
+          description: `Записани ${r.created} часа напред в календара.${r.skipped.length ? ` Пропуснати (заето): ${r.skipped.join(", ")}.` : ""}`,
+          duration: 10000,
+        });
+        void qc.invalidateQueries({ queryKey: ["series"] });
+      } else toast.success(`Часът е добавен: ${time}, ${name.trim()}`);
       void qc.invalidateQueries({ queryKey: ["appts"] });
       void qc.invalidateQueries({ queryKey: ["busy"] });
       onClose();
@@ -93,9 +106,23 @@ export function ManualBooking({ tenantId, date: initialDate, onClose, onlyStaffI
         <input className="field" placeholder="Име на клиента" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         <input className="field" type="tel" inputMode="tel" placeholder="Телефон (по желание)" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} />
       </div>
+      <p className="eyebrow mt-3">Повтаряне</p>
+      <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Повтаряне">
+        {([0, 1, 2] as Repeat[]).map((r) => (
+          <button key={r} type="button" role="radio" aria-checked={repeat === r} className="slot text-xs" data-active={repeat === r} onClick={() => setRepeat(r)}>{REPEAT_LABEL[r]}</button>
+        ))}
+      </div>
+      {repeat > 0 && (
+        <div className="mt-2 rounded-xl bg-accent/60 p-3 text-sm">
+          <p className="flex items-center gap-1.5 font-semibold"><RepeatIcon className="size-4 text-primary" />{time ? `${name.trim() || "Клиентът"} — ${describeRepeat(date, time, repeat)}` : "Изберете час"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Следващи: {nextDates(date, repeat, 4).map(shortDate).join(", ")}… Часовете се добавят сами 12 седмици напред, докато не спрете повторението. Ако някоя дата е заета, тя се пропуска.
+          </p>
+        </div>
+      )}
       {save.error && <p className="mt-2 text-sm text-destructive">{(save.error as Error).message}</p>}
       <button className="btn-primary mt-3 w-full gap-2" disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Запиши часа
+        {save.isPending ? <Loader2 className="size-4 animate-spin" /> : repeat ? <RepeatIcon className="size-4" /> : <Plus className="size-4" />}{repeat ? "Запиши повтарящия се час" : "Запиши часа"}
       </button>
     </div>
   );
