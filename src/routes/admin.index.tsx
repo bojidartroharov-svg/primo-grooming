@@ -20,6 +20,8 @@ import { newIds } from "@/lib/owner-alerts";
 import { fetchClientHistory, phoneKey, summarizeClients } from "@/lib/clients";
 import { ClientBadge } from "@/components/admin/ClientBadge";
 import { SeriesControls, useSeriesTopUp } from "@/components/admin/SeriesControls";
+import { WaitlistPanel } from "@/components/admin/WaitlistPanel";
+import { MonthlyReport } from "@/components/admin/MonthlyReport";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { fetchStaffInvites, saveStaffExtras, unlinkStaff } from "@/lib/staff";
 import { PortfolioEditor } from "@/components/admin/PortfolioEditor";
@@ -111,12 +113,13 @@ function StatusScreen({ owner }: { owner: Owner }) {
 function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boolean }) {
   const qc = useQueryClient();
   const logout = useLogout();
-  const [tab, setTab] = useState<"schedule" | "services" | "staff" | "hours" | "profile">("schedule");
+  const [tab, setTab] = useState<"schedule" | "report" | "services" | "staff" | "hours" | "profile">("schedule");
   const [date, setDate] = useState(todayStr());
   const [staffId, setStaffId] = useState("all");
   const staff = useQuery({ queryKey: ["staff", tenantId], queryFn: () => fetchStaff(tenantId) });
   const [adding, setAdding] = useState(false);
   const series = useSeriesTopUp(tenantId);
+  const tenantInfo = useQuery({ queryKey: ["tenant", tenantId], queryFn: () => fetchTenant(tenantId) });
   const appts = useQuery({
     queryKey: ["appts", tenantId, date, staffId],
     queryFn: () => fetchAppointments(date, staffId, tenantId),
@@ -179,19 +182,22 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
         )}
         <SubscriptionBanner tenantId={tenantId} />
         <div className="flex gap-2">
-          <div className="grid flex-1 grid-cols-5 gap-1 rounded-full border border-border bg-card p-1 text-xs sm:text-sm">
-            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
-            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "services"} onClick={() => setTab("services")}>Услуги</button>
-            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
-            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
-            <button className="slot !h-9 !border-0 !px-1" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
+          <div className="no-scrollbar flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 text-xs sm:text-sm">
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "schedule"} onClick={() => setTab("schedule")}>График</button>
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "report"} onClick={() => setTab("report")}>Отчет</button>
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "services"} onClick={() => setTab("services")}>Услуги</button>
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "staff"} onClick={() => setTab("staff")}>Екип</button>
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "hours"} onClick={() => setTab("hours")}>Часове</button>
+            <button className="slot !h-9 shrink-0 !border-0 !px-3" data-active={tab === "profile"} onClick={() => setTab("profile")}>Профил</button>
           </div>
           <button onClick={logout} className="grid size-11 place-items-center rounded-full bg-card text-muted-foreground" aria-label="Изход">
             <LogOut className="size-4" />
           </button>
         </div>
 
-        {tab === "staff" ? (
+        {tab === "report" ? (
+          <MonthlyReport tenantId={tenantId} />
+        ) : tab === "staff" ? (
           <StaffManager tenantId={tenantId} />
         ) : tab === "services" ? (
           <ServicesManager tenantId={tenantId} />
@@ -212,6 +218,10 @@ function Dashboard({ tenantId, superAdmin }: { tenantId: string; superAdmin: boo
             <OwnerAlerts tenantId={tenantId} />
             {adding ? <ManualBooking tenantId={tenantId} date={date} onClose={() => setAdding(false)} /> : (
               <button className="btn-primary mt-3 w-full gap-2" onClick={() => setAdding(true)}><Plus className="size-4" />Добави час (телефон / от улицата)</button>
+            )}
+            {tenantInfo.data && (
+              <WaitlistPanel tenantId={tenantId} date={date} staffId={staffId} salonName={tenantInfo.data.name} slug={tenantInfo.data.slug}
+                freedTimes={(appts.data ?? []).filter((a) => (a.status === "canceled" || a.status === "cancelled") && Date.parse(a.start_time) > Date.now()).map((a) => sofiaTime(a.start_time))} />
             )}
 
             <p className="eyebrow mt-6">{appts.data?.length ?? 0} часа</p>

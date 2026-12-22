@@ -15,6 +15,7 @@ import { buildAnySlots, dayBounds, dayScheduleFor, daySlots, nextDays, openStatu
 import { AppHeader } from "@/components/AppHeader";
 import { fetchServices, fetchStaff, formatPrice, supabase, fetchTenantBySlug, fetchBusy, fetchShopPage, prefetch, todayStr } from "@/lib/supabase";
 import { sofiaParts, sofiaToUtc } from "@/lib/time";
+import { WaitlistOffer } from "@/components/WaitlistOffer";
 import { normalizeBgPhone, PHONE_ERR } from "@/lib/phone";
 import { StaffAvatar } from "@/components/StaffAvatar";
 import { planOf } from "@/lib/plans";
@@ -352,7 +353,10 @@ function BookingPage() {
               {slots.map((s) => (
                 <button key={s.time} disabled={!s.available} onClick={() => setTime(s.time)} className="slot" data-active={time === s.time}>{s.time}</button>
               ))}
-              {slots.every((s) => !s.available) && <p className="col-span-4 text-sm text-muted-foreground">Няма свободни часове за този ден.</p>}
+              {slots.every((s) => !s.available) && (tid ? (
+                <WaitlistOffer tenantId={tid} staffId={anyBarber ? null : staffId} serviceId={serviceId || null} date={date}
+                  dateLabel={`${date.slice(8, 10)}.${date.slice(5, 7)}`} name={name} phone={phone} onName={setName} onPhone={setPhone} />
+              ) : <p className="col-span-4 text-sm text-muted-foreground">Няма свободни часове за този ден.</p>)}
             </div>
           )}
         </section>

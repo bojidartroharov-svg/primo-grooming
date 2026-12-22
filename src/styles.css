@@ -187,3 +187,7 @@
   /* Multi-line fields stay rectangular; single-line fields and every button are pills. */
   textarea.field { @apply rounded-2xl; }
 }
+
+/* Horizontal chip/tab rows that scroll without a visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

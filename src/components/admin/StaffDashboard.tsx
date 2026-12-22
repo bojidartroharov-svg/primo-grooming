@@ -6,7 +6,8 @@ import { AppHeader } from "@/components/AppHeader";
 import { ManualBooking } from "@/components/admin/ManualBooking";
 import { AskForReview } from "@/components/admin/AskForReview";
 import { SeriesControls, useSeriesTopUp } from "@/components/admin/SeriesControls";
-import { fetchAppointments, formatPrice, signOutOwner, todayStr, type Staff } from "@/lib/supabase";
+import { WaitlistPanel } from "@/components/admin/WaitlistPanel";
+import { fetchAppointments, fetchTenant, formatPrice, signOutOwner, todayStr, type Staff } from "@/lib/supabase";
 import { setMyAppointmentStatus } from "@/lib/staff";
 import { sofiaTime } from "@/lib/time";
 
@@ -21,6 +22,7 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
   const [date, setDate] = useState(todayStr());
   const [adding, setAdding] = useState(false);
   const series = useSeriesTopUp(me.tenant_id);
+  const tenantInfo = useQuery({ queryKey: ["tenant", me.tenant_id], queryFn: () => fetchTenant(me.tenant_id) });
   const appts = useQuery({
     queryKey: ["appts", me.tenant_id, date, String(me.id)],
     queryFn: () => fetchAppointments(date, String(me.id), me.tenant_id),
@@ -50,6 +52,10 @@ export function StaffDashboard({ staff }: { staff: (Staff & { tenant_id: string 
         <input type="date" className="field mt-4" value={date} onChange={(e) => setDate(e.target.value)} />
         {adding ? <ManualBooking tenantId={me.tenant_id} date={date} onlyStaffId={String(me.id)} onClose={() => setAdding(false)} /> : (
           <button className="btn-primary mt-3 w-full gap-2" onClick={() => setAdding(true)}><Plus className="size-4" />Добави час</button>
+        )}
+        {tenantInfo.data && (
+          <WaitlistPanel tenantId={me.tenant_id} date={date} staffId={String(me.id)} salonName={tenantInfo.data.name} slug={tenantInfo.data.slug}
+            freedTimes={(appts.data ?? []).filter((a) => (a.status === "canceled" || a.status === "cancelled") && Date.parse(a.start_time) > Date.now()).map((a) => sofiaTime(a.start_time))} />
         )}
         <p className="eyebrow mt-6">{appts.data?.length ?? 0} часа</p>
         {appts.data?.length === 0 && <p className="mt-8 text-center text-muted-foreground">Няма часове за този ден.</p>}
